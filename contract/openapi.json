@@ -150,10 +150,10 @@
         "type": "string"
       },
       "DirectionFilter": {
-        "description": "Q3 `direction` query value. Omitted means all rows. `received` excludes top-ups (CC-015).",
+        "description": "Q3 `direction` query value. Omitted means all rows. `in` is received transfers plus top-ups; `out` is sent transfers (CC-025).",
         "enum": [
-          "sent",
-          "received"
+          "in",
+          "out"
         ],
         "title": "DirectionFilter",
         "type": "string"
@@ -423,6 +423,7 @@
             "type": "string"
           },
           "money_in": {
+            "description": "Received transfers plus top-ups in the month (CC-025).",
             "examples": [
               "250.0000"
             ],
@@ -431,6 +432,7 @@
             "type": "string"
           },
           "money_out": {
+            "description": "Sent transfers in the month.",
             "examples": [
               "250.0000"
             ],
@@ -1720,7 +1722,7 @@
     },
     "/api/query/accounts/{account_id}/transactions": {
       "get": {
-        "description": "Q3. History, newest first. Omit direction for all rows; 'received' excludes top-ups.",
+        "description": "Q3. History, newest first. Omit direction for all rows. 'in' includes top-ups as well as received transfers; 'out' is sent transfers.",
         "operationId": "query_history_api_query_accounts__account_id__transactions_get",
         "parameters": [
           {

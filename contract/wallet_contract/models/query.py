@@ -29,10 +29,10 @@ class HistoryDirection(StrEnum):
 
 
 class DirectionFilter(StrEnum):
-    """Q3 `direction` query value. Omitted means all rows. `received` excludes top-ups (CC-015)."""
+    """Q3 `direction` query value. Omitted means all rows. `in` is received transfers plus top-ups; `out` is sent transfers (CC-025)."""
 
-    SENT = "sent"
-    RECEIVED = "received"
+    IN = "in"
+    OUT = "out"
 
 
 class HistoryRow(BaseModel):
@@ -56,8 +56,8 @@ class MonthSummary(BaseModel):
 
     account_id: UUID
     month: str = Field(pattern=MONTH_PATTERN, examples=["2026-09"])
-    money_in: MoneyOut
-    money_out: MoneyOut
+    money_in: MoneyOut = Field(description="Received transfers plus top-ups in the month (CC-025).")
+    money_out: MoneyOut = Field(description="Sent transfers in the month.")
     time_zone: Literal["Asia/Kuala_Lumpur"] = "Asia/Kuala_Lumpur"
 
 

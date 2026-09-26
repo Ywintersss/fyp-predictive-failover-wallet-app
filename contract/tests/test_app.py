@@ -152,3 +152,9 @@ def test_every_error_response_is_json_envelope(openapi_spec: dict[str, Any]) -> 
         and response.get("content") != {"application/json": {"schema": {"$ref": ENVELOPE_REF}}}
     ]
     assert wrong == []
+
+
+def test_q3_direction_filter_documents_in_and_out(openapi_spec: dict[str, Any]) -> None:
+    op = openapi_spec["paths"]["/api/query/accounts/{account_id}/transactions"]["get"]
+    assert openapi_spec["components"]["schemas"]["DirectionFilter"]["enum"] == ["in", "out"]
+    assert "'in' includes top-ups" in op["description"]

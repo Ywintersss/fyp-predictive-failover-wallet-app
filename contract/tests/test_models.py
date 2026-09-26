@@ -196,3 +196,14 @@ def test_transaction_carries_party_names_cc_024() -> None:
         Transaction.model_validate(_transaction(to_name=None))
     schema = Transaction.model_json_schema()
     assert {"from_name", "to_name"} <= set(schema["required"])
+
+
+def test_direction_filter_is_in_or_out_cc_025() -> None:
+    from wallet_contract.models.query import DirectionFilter
+
+    assert {d.value for d in DirectionFilter} == {"in", "out"}
+
+
+def test_month_summary_money_in_includes_topups_cc_025() -> None:
+    props = MonthSummary.model_json_schema()["properties"]
+    assert "top-ups" in props["money_in"]["description"]

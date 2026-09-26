@@ -189,7 +189,10 @@ async def query_account(account_id: UUID) -> JSONResponse:
 @query.get(
     "/accounts/{account_id}/transactions",
     response_model=HistoryPage,
-    description="Q3. History, newest first. Omit direction for all rows; 'received' excludes top-ups.",
+    description=(
+        "Q3. History, newest first. Omit direction for all rows. "
+        "'in' includes top-ups as well as received transfers; 'out' is sent transfers."
+    ),
     responses=error_responses(ACCOUNT_READ_ERRORS),
 )
 async def query_history(

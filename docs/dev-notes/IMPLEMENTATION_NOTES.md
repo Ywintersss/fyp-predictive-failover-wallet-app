@@ -216,3 +216,10 @@ Deferred minor findings from the review, left for later unless you want them now
 - **Alternatives:** Look names up with Q2 in Phase C (option b, not chosen).
 - **Affects:** `contract/wallet_contract/models/transactions.py`, `openapi.json`, README rule for the real services
 - **Needs review:** No
+
+### CC-025 · Spec change request · Phase A · 2026-09-26
+- **What:** Supersedes CC-015. Approved by the user at the Checkpoint A review and applied. Activity tabs become All, Money in and Money out. The Q3 `direction` filter takes `in` (received transfers and top-ups) or `out` (sent transfers). Q5 `money_in` includes top-ups, and its schema description says so. SCREENS.md 4.1 and 4.4 are updated, and Section 5 gains row G10.
+- **Why:** CC-015 left top-ups visible only under All. Money in and Money out cover every row.
+- **Alternatives:** Keep Sent and Received with top-ups under All (CC-015, replaced).
+- **Affects:** `frontend/SCREENS.md` 4.1, 4.4 and Section 5; `DirectionFilter`; `MonthSummary`; Q3 description; `openapi.json`; Phase C activity tabs
+- **Needs review:** No (approved)

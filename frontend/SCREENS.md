@@ -214,7 +214,7 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 1. Page header "Home" with the active account's name and ID text.
 2. Balance card.
 3. Two actions: "Send money" (primary) and "Top up" (secondary).
-4. This month card: money in, money out, with a month select (current month and the 5 before it).
+4. This month card: money in, money out, with a month select (current month and the 5 before it). Money in includes top-ups (G10).
 5. Recent activity: 5 rows and a "See all activity" link.
 
 **States:**
@@ -264,7 +264,7 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 **Layout:**
 1. Page header "Activity" with an "Export CSV" button (secondary).
 2. "This session" section, only when session attempts exist (Section 2.4).
-3. Tabs: All, Sent, Received.
+3. Tabs: All, Money in, Money out. Money in covers received transfers and top-ups. Money out covers sent transfers (G10).
 4. Search field "Transaction ID". Exact match only, it opens the receipt through Q4. Helper: "Paste a full transaction ID."
 5. Table: date, counterparty, reference, type badge, amount.
 6. Pagination: Previous and Next.
@@ -273,7 +273,7 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 
 **Export:** a dialog with from and to dates, defaulting to the current month. The download is a plain link to Q6. Helper: "Exports up to 10,000 rows. Narrow the dates if you need more."
 
-**States:** skeleton rows while loading, "No transactions yet" when empty, "No sent transactions" or "No received transactions" on filtered tabs, "No transaction with that ID" for a failed search.
+**States:** skeleton rows while loading, "No transactions yet" when empty, "No money in yet" or "No money out yet" on filtered tabs, "No transaction with that ID" for a failed search.
 
 ### 4.5 `/activity/:id` Receipt
 
@@ -328,7 +328,7 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 
 ## 5. Contract changes from writing these specs
 
-G1 to G8 were accepted on 26 September 2026. G9 was added the same day while preparing the contract. All nine go into the Pydantic contract in Phase A.
+G1 to G8 were accepted on 26 September 2026. G9 was added the same day while preparing the contract. All nine go into the Pydantic contract in Phase A. G10 was approved at the Checkpoint A review (CC-025).
 
 | ID | Gap | Resolution |
 |---|---|---|
@@ -341,3 +341,4 @@ G1 to G8 were accepted on 26 September 2026. G9 was added the same day while pre
 | G7 | S1 response shape is undefined | `service`, `db_reachable`, `db_role` (`primary`, `replica`, `unknown`), `latency_ms`, `checked_at` |
 | G8 | L1 must never touch a database, or the read freeze leaks load | State it in the contract and in the Load Generator code |
 | G9 | `GET /api/{service}/status` collides with item routes. `/api/transactions/status` matches `/api/transactions/{id}`, so the status route only works if it happens to be declared first | Move S1 to `GET /api/status/{service}` with `service` in `account`, `transaction`, `query`, `notification`. Each service serves its own exact path, and Ingress routes each one by exact match |
+| G10 | Activity tabs split by Sent and Received, which leaves top-ups only under All | Tabs become All, Money in, Money out. Q3 `direction` takes `in` (received transfers and top-ups) or `out` (sent transfers). Q5 `money_in` includes top-ups |
