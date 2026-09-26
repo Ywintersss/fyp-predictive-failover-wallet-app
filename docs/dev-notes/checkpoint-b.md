@@ -120,3 +120,24 @@ Deferred minor findings from the review:
 - `AccountPicker` options carry only the short ID.
 - Money formatting throws inside render on malformed data.
 - There is no automated check for unary `+`.
+
+### CC-039 · Decision · Phase B · 2026-09-26
+- **What:** CC-037 approved and applied. New primitive `red-700` `#b91c1c` is used for light `danger-fg` only; `danger-fill` stays `red-600`. DESIGN.md 3.1 lists `red-700`, and DESIGN.md 3.2 now gives light danger as 5.91:1 on its tint and light warning as 4.84:1 (5.02 was measured on white; it still passes). `tokens.test.ts` drops the 4.4 floor. It now reads the four status rows of DESIGN.md 3.2, measures each `*-fg` on its own `*-bg` in both themes, and requires both 4.5:1 and the printed figure to two decimals.
+- **Why:** User decision at Checkpoint B. Checking the printed figure means the table cannot drift from the real values again. Measured: success 4.76 / 7.98, warning 4.84 / 7.34, danger 5.91 / 6.21, info 6.16 / 6.64.
+- **Alternatives:** None; the user chose the CC-037 proposal.
+- **Affects:** `frontend/DESIGN.md` 3.1 and 3.2, `frontend/src/styles/tokens.css`, `frontend/src/styles/tokens.test.ts`. Supersedes CC-037.
+- **Needs review:** No
+
+### CC-040 · Decision · Phase B · 2026-09-26
+- **What:** Phase C picks up four deferred review items. (1) On T1 and T2, a 200 or 201 counts as `sent` only when the returned transaction `id` matches the one sent; otherwise the outcome is `unknown`. (2) `refetchOnReconnect: false` on the query client, for the read freeze. (3) Balance and form rendering are wrapped in the error boundary. (4) `UnknownOutcome` uses a cause-neutral default message. The other deferred minors from the Checkpoint B report stay deferred.
+- **Why:** User decision at Checkpoint B.
+- **Alternatives:** Fix all deferred minors in Phase C (not chosen).
+- **Affects:** The Phase C plan. Item (1) is on the write path, so it is flagged as a deviation candidate: it changes only how a response is classified, not what is sent, when, or how often.
+- **Needs review:** No
+
+### Checkpoint B addendum · 2026-09-26
+Review decisions applied:
+- CC-037 approved and applied (CC-039).
+- Four deferred review items scheduled for Phase C (CC-040). The other deferred minors stay deferred.
+
+Acceptance rerun: `npm test` 226 passed (20 files), `npm run typecheck` clean, `npm run build` succeeds. A deliberate change of the printed light danger figure to 5.90 fails the new token test, and restoring it passes. Tagged `checkpoint-b` on main.
