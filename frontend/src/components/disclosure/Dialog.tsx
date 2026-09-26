@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export type DialogProps = {
   open: boolean;
+  /** Called when the user dismisses the dialog (Escape). Not called when `open` turns false. */
   onClose: () => void;
   title: string;
   children: ReactNode;
@@ -15,6 +16,7 @@ export type DialogProps = {
 export const Dialog = ({ open, onClose, title, children, footer }: DialogProps) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const returnFocusTo = useRef<HTMLElement | null>(null);
+  const closedByParent = useRef(false);
   const titleId = useId();
 
   useEffect(() => {
@@ -24,6 +26,9 @@ export const Dialog = ({ open, onClose, title, children, footer }: DialogProps) 
       returnFocusTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.showModal();
     } else if (!open && dialog.open) {
+      // The parent closed it, so it already knows. Mark the close so the (async) close
+      // event returns focus but does not call onClose and undo a newer parent state.
+      closedByParent.current = true;
       dialog.close();
     }
   }, [open]);
@@ -42,6 +47,11 @@ export const Dialog = ({ open, onClose, title, children, footer }: DialogProps) 
     const handleClose = () => {
       returnFocusTo.current?.focus();
       returnFocusTo.current = null;
+      if (closedByParent.current) {
+        closedByParent.current = false;
+        return;
+      }
+      // Only user dismissal (Escape, a form method="dialog" button) reaches onClose.
       onCloseRef.current();
     };
     dialog.addEventListener("close", handleClose);

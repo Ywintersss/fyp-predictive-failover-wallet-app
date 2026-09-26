@@ -28,7 +28,8 @@ if (typeof window !== "undefined") {
     dialogProto.close = function close(this: HTMLDialogElement, returnValue?: string) {
       if (returnValue !== undefined) this.returnValue = returnValue;
       this.removeAttribute("open");
-      this.dispatchEvent(new Event("close"));
+      // Browsers queue the close event as a task, so dispatch it later, like they do.
+      setTimeout(() => this.dispatchEvent(new Event("close")), 0);
     };
   }
 }

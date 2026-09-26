@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { expect, test, vi } from "vitest";
 import { Button } from "../actions/Button";
@@ -61,7 +61,7 @@ const DialogHarness = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-test("Dialog opens modally, closes, and returns focus to the trigger", () => {
+test("Dialog opens modally; a parent-driven close returns focus and does not call onClose", async () => {
   const onClose = vi.fn();
   render(<DialogHarness onClose={onClose} />);
   const trigger = screen.getByRole("button", { name: "Review" });
@@ -71,8 +71,19 @@ test("Dialog opens modally, closes, and returns focus to the trigger", () => {
   expect(dialog).toHaveAttribute("open");
   fireEvent.click(screen.getByRole("button", { name: "Back" }));
   expect(dialog).not.toHaveAttribute("open");
-  expect(onClose).toHaveBeenCalled();
-  expect(trigger).toHaveFocus();
+  await waitFor(() => expect(trigger).toHaveFocus());
+  // The parent already knows it closed the dialog. A late onClose must not undo a newer state.
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("Dialog calls onClose when the user dismisses it (Escape closes the native dialog)", async () => {
+  const onClose = vi.fn();
+  render(<DialogHarness onClose={onClose} />);
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  const dialog = screen.getByRole("dialog", { name: "Review transfer" }) as HTMLDialogElement;
+  // Escape makes the browser call close() itself, without the open prop changing.
+  dialog.close();
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
 
 test("DropdownMenu uses the popover attribute with the button as invoker", () => {
