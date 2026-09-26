@@ -98,3 +98,31 @@
 - **Alternatives:** Quantize and accept anything (rejected: hides precision loss).
 - **Affects:** `contract/wallet_contract/money.py`
 - **Needs review:** No
+
+### CC-014 · Decision · Phase A · 2026-09-26
+- **What:** Request models use `extra="forbid"`. Path parameters are named `account_id` and `transaction_id` instead of `id`. `owner_name` is trimmed, then must be 1 to 80 characters.
+- **Why:** Unknown fields in a money request are more likely a client bug than intent. Named path parameters read clearly in generated `openapi-fetch` calls. A whitespace-only name would pass a plain length check.
+- **Alternatives:** Ignore extra fields (Pydantic default).
+- **Affects:** `contract/wallet_contract/models/`
+- **Needs review:** No
+
+### CC-015 · Assumption · Phase A · 2026-09-26
+- **What:** The Q3 `direction` filter takes `sent` or `received`. Omitted means all rows. `received` excludes top-ups, so top-ups appear only on the All tab.
+- **Why:** SCREENS.md 4.4 has All, Sent and Received tabs and a separate top-up badge, but does not say where top-ups belong.
+- **Alternatives:** Count top-ups as received.
+- **Affects:** `DirectionFilter`, Phase C activity tabs
+- **Needs review:** Yes
+
+### CC-016 · Decision · Phase A · 2026-09-26
+- **What:** N3 takes `{ account_id, up_to_id }` and marks read every notification for that account created at or before `up_to_id`. An unknown `up_to_id` returns 422 `VALIDATION_ERROR`. It returns the new `unread_count`.
+- **Why:** SCREENS.md 4.6 says N3 is called with the newest ID shown. UUIDs do not sort, so the server orders by the row's `created_at`.
+- **Alternatives:** A list of IDs to mark (rejected: grows with the page).
+- **Affects:** `MarkReadRequest`, `MarkReadResult`
+- **Needs review:** No
+
+### CC-017 · Decision · Phase A · 2026-09-26
+- **What:** T2 documents 503 `UPSTREAM_UNAVAILABLE` as well as `DB_UNAVAILABLE`, on the assumption that a top-up also runs the Account Service existence check.
+- **Why:** Keeps T1 and T2 symmetric, so the shared outcome model needs no special case.
+- **Alternatives:** T2 lists only `DB_UNAVAILABLE`.
+- **Affects:** T2 route responses
+- **Needs review:** Yes

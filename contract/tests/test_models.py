@@ -1,0 +1,164 @@
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import pytest
+from pydantic import ValidationError
+
+from wallet_contract.models.accounts import Account, AccountCreate
+from wallet_contract.models.loadgen import LoadgenStatus
+from wallet_contract.models.notifications import NotificationPage
+from wallet_contract.models.query import HistoryRow, MonthSummary
+from wallet_contract.models.status import ServiceStatus
+from wallet_contract.models.transactions import TopUp, TopUpCreate, TransferCreate
+
+NOW = datetime(2026, 9, 26, 7, 0, tzinfo=UTC)
+
+
+def _uuid() -> str:
+    return str(uuid.uuid4())
+
+
+def _transfer(amount: object, **extra: object) -> dict[str, object]:
+    return {"id": _uuid(), "from_account_id": _uuid(), "to_account_id": _uuid(), "amount": amount, **extra}
+
+
+def test_transfer_accepts_string_amount() -> None:
+    body = TransferCreate.model_validate_json(
+        '{"id": "%s", "from_account_id": "%s", "to_account_id": "%s", "amount": "250.00"}'
+        % (_uuid(), _uuid(), _uuid())
+    )
+    assert body.amount == Decimal("250.00")
+    assert body.reference is None
+
+
+@pytest.mark.parametrize("amount", ["0", "0.00"])
+def test_transfer_rejects_zero(amount: str) -> None:
+    with pytest.raises(ValidationError):
+        TransferCreate.model_validate(_transfer(amount))
+
+
+def test_transfer_rejects_json_number_amount() -> None:
+    raw = '{"id": "%s", "from_account_id": "%s", "to_account_id": "%s", "amount": 250}' % (
+        _uuid(),
+        _uuid(),
+        _uuid(),
+    )
+    with pytest.raises(ValidationError):
+        TransferCreate.model_validate_json(raw)
+
+
+def test_transfer_reference_max_140() -> None:
+    TransferCreate.model_validate(_transfer("1.00", reference="x" * 140))
+    with pytest.raises(ValidationError):
+        TransferCreate.model_validate(_transfer("1.00", reference="x" * 141))
+
+
+def test_transfer_id_must_be_uuid4() -> None:
+    body = _transfer("1.00")
+    body["id"] = str(uuid.uuid1())
+    with pytest.raises(ValidationError):
+        TransferCreate.model_validate(body)
+
+
+def test_request_models_forbid_unknown_fields() -> None:
+    with pytest.raises(ValidationError):
+        TransferCreate.model_validate(_transfer("1.00", balance="5.00"))
+
+
+def test_topup_cap_is_inclusive_at_10000() -> None:
+    TopUpCreate.model_validate({"id": _uuid(), "account_id": _uuid(), "amount": "10000.00"})
+    with pytest.raises(ValidationError):
+        TopUpCreate.model_validate({"id": _uuid(), "account_id": _uuid(), "amount": "10000.01"})
+
+
+def test_topup_response_has_updated_at_g1() -> None:
+    assert "updated_at" in TopUp.model_fields
+    topup = TopUp(
+        id=uuid.uuid4(),
+        account_id=uuid.uuid4(),
+        amount=Decimal("500"),
+        balance_after=Decimal("1750"),
+        updated_at=NOW,
+        created_at=NOW,
+    )
+    dumped = topup.model_dump(mode="json")
+    assert dumped["amount"] == "500.0000"
+    assert dumped["balance_after"] == "1750.0000"
+
+
+def test_account_create_id_optional_g4_and_name_rules() -> None:
+    assert AccountCreate.model_validate({"owner_name": "Aina", "currency": "MYR"}).id is None
+    assert AccountCreate.model_validate({"owner_name": "  Aina  "}).owner_name == "Aina"
+    for bad in ["", "   ", "x" * 81]:
+        with pytest.raises(ValidationError):
+            AccountCreate.model_validate({"owner_name": bad})
+    with pytest.raises(ValidationError):
+        AccountCreate.model_validate({"owner_name": "Aina", "currency": "USD"})
+
+
+def test_account_balance_serialises_as_string() -> None:
+    account = Account(
+        id=uuid.uuid4(),
+        owner_name="Aina",
+        currency="MYR",
+        balance=Decimal("1250"),
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    assert account.model_dump(mode="json")["balance"] == "1250.0000"
+
+
+def test_history_row_has_counterparty_fields_g2() -> None:
+    assert {"direction", "counterparty_id", "counterparty_name"} <= set(HistoryRow.model_fields)
+    row = HistoryRow.model_validate(
+        {
+            "id": _uuid(),
+            "direction": "topup",
+            "counterparty_id": None,
+            "counterparty_name": None,
+            "amount": "500.0000",
+            "reference": None,
+            "created_at": NOW.isoformat(),
+        }
+    )
+    assert row.direction == "topup"
+
+
+def test_month_summary_month_format_and_time_zone_g5() -> None:
+    base = {"account_id": _uuid(), "money_in": "0.0000", "money_out": "0.0000"}
+    summary = MonthSummary.model_validate({**base, "month": "2026-10"})
+    assert summary.time_zone == "Asia/Kuala_Lumpur"
+    with pytest.raises(ValidationError):
+        MonthSummary.model_validate({**base, "month": "2026-13"})
+
+
+def test_notification_page_has_unread_count_g3() -> None:
+    page = NotificationPage.model_validate({"items": [], "next_cursor": None, "unread_count": 3})
+    assert page.unread_count == 3
+    with pytest.raises(ValidationError):
+        NotificationPage.model_validate({"items": [], "next_cursor": None, "unread_count": -1})
+
+
+def test_service_status_shape_g7() -> None:
+    status = ServiceStatus.model_validate(
+        {
+            "service": "transaction",
+            "db_reachable": True,
+            "db_role": "primary",
+            "latency_ms": 4,
+            "checked_at": NOW.isoformat(),
+        }
+    )
+    assert status.db_role == "primary"
+    with pytest.raises(ValidationError):
+        ServiceStatus.model_validate({**status.model_dump(mode="json"), "service": "loadgen"})
+
+
+def test_loadgen_status_states() -> None:
+    idle = LoadgenStatus.model_validate(
+        {"state": "idle", "run_id": None, "ends_at": None, "checked_at": NOW.isoformat()}
+    )
+    assert idle.state == "idle"
+    with pytest.raises(ValidationError):
+        LoadgenStatus.model_validate({**idle.model_dump(mode="json"), "state": "paused"})
