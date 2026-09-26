@@ -18,4 +18,4 @@ Prototype wallet for a final year project on proactive database failover. The br
 ## Environment
 
 - Python commands use `python`, not `python3`. Python tooling runs through `uv`.
-- Node 25 is accepted in place of Node 24 LTS (see CC-002 in the implementation notes).
+- Node 24 LTS through fnm, pinned by `.nvmrc` (CC-023). Run Node commands in a shell where fnm is active.

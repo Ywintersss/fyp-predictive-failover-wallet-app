@@ -202,3 +202,10 @@ Deferred minor findings from the review, left for later unless you want them now
 - The idempotency rule does not define "same payload" (validated values or raw bytes).
 - `format: uuid4` is not a standard JSON Schema format.
 - Operation IDs are FastAPI's defaults.
+
+### CC-023 · Decision · Phase A · 2026-09-26
+- **What:** Supersedes CC-002, which the user rejected at Checkpoint A. Node 24 LTS as the brief says, managed by fnm 1.39.0 (installed with `winget install Schniz.fnm`). Installed Node v24.21.0 with npm 11.19.0. `.nvmrc` at the repo root contains `24`. The global Node 25.2.1 stays installed. fnm switches on `cd` through new profile files: `Documents/PowerShell/Microsoft.PowerShell_profile.ps1`, `Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1` and `~/.bashrc`, each using `--use-on-cd --version-file-strategy=recursive` so `frontend/` finds the root `.nvmrc`.
+- **Why:** Node 25 lost security support on 1 June 2026, and the pinned vitest 5.0.2 and jsdom 30.1.1 declare engines that exclude it.
+- **Alternatives:** nvm-windows (not chosen by the user).
+- **Affects:** `.nvmrc`, `CLAUDE.md`, local shell profiles. Shells opened before the install need a restart to see `fnm` on PATH.
+- **Needs review:** No
