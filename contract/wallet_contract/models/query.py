@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from wallet_contract.money import MoneyOut
 from wallet_contract.pagination import Page
 
-MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+MONTH_PATTERN = r"^[0-9]{4}-(0[1-9]|1[0-2])$"  # ASCII digits only (CC-021)
 
 
 class AccountSummary(BaseModel):

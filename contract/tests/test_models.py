@@ -162,3 +162,9 @@ def test_loadgen_status_states() -> None:
     assert idle.state == "idle"
     with pytest.raises(ValidationError):
         LoadgenStatus.model_validate({**idle.model_dump(mode="json"), "state": "paused"})
+
+
+def test_month_summary_rejects_non_ascii_digits() -> None:
+    base = {"account_id": _uuid(), "money_in": "0.0000", "money_out": "0.0000"}
+    with pytest.raises(ValidationError):
+        MonthSummary.model_validate({**base, "month": "\uff12\uff10\uff12\uff16-09"})

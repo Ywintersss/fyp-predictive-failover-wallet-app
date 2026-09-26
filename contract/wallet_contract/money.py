@@ -11,12 +11,13 @@ from typing import Annotated, Any
 
 from pydantic import AfterValidator, PlainSerializer, PlainValidator, WithJsonSchema
 
-MONEY_IN_PATTERN = r"^(0|[1-9]\d{0,14})(\.\d{1,2})?$"
-MONEY_OUT_PATTERN = r"^(0|[1-9]\d{0,14})\.\d{4}$"
+# [0-9], not \d: Python's \d matches any Unicode digit (CC-021).
+MONEY_IN_PATTERN = r"^(0|[1-9][0-9]{0,14})(\.[0-9]{1,2})?$"
+MONEY_OUT_PATTERN = r"^(0|[1-9][0-9]{0,14})\.[0-9]{4}$"
 
 _MONEY_IN_RE = re.compile(MONEY_IN_PATTERN)
 # Accepted when a MoneyOut value arrives as a string (internal N1 calls).
-_MONEY_OUT_INPUT_RE = re.compile(r"^(0|[1-9]\d{0,14})(\.\d{1,4})?$")
+_MONEY_OUT_INPUT_RE = re.compile(r"^(0|[1-9][0-9]{0,14})(\.[0-9]{1,4})?$")
 _FOUR_PLACES = Decimal("0.0001")
 _LIMIT = Decimal(10) ** 15  # NUMERIC(19,4) holds 15 integer digits
 

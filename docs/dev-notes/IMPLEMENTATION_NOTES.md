@@ -147,3 +147,17 @@
 - **Alternatives:** All tests in one step 10 commit, as the brief's step list implies.
 - **Affects:** `contract/tests/`, commit history
 - **Needs review:** No
+
+### CC-021 · Decision · Phase A · 2026-09-26
+- **What:** The money and month patterns use `[0-9]` instead of `\d`. `MONEY_IN_PATTERN` is now `^(0|[1-9][0-9]{0,14})(\.[0-9]{1,2})?$`.
+- **Why:** Python's `re` and pydantic-core treat `\d` as any Unicode digit, so `"1٤"` validated as 14 and `month=２０２６-09` was accepted. The published pattern is read by JavaScript as ASCII-only. `[0-9]` makes server and contract agree. Found by the final Phase A review.
+- **Alternatives:** Compile with `re.ASCII` (rejected: does not change the published pattern or pydantic's Rust regex).
+- **Affects:** `contract/wallet_contract/money.py`, `contract/wallet_contract/models/query.py`, `openapi.json`
+- **Needs review:** Yes, because it changes how the brief's Section 6.1 regex is written, though not what it means for ASCII input
+
+### CC-022 · Spec gap · Phase A · 2026-09-26
+- **What:** The T3 and Q4 `Transaction` carries account IDs but no owner names. SCREENS.md 4.5 shows "from" and "to" on the receipt, so a receipt opened through Q4 can only show IDs unless the UI makes extra Q2 calls.
+- **Why:** Found by the final Phase A review. Not changed yet because it adds fields to a documented contract.
+- **Alternatives:** (a) Add nullable `from_name` and `to_name` to `Transaction`. (b) Keep IDs and let Phase C look names up with Q2.
+- **Affects:** `Transaction` model, Phase C receipt route
+- **Needs review:** Yes

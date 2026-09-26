@@ -230,7 +230,7 @@ async def query_summary(
         "Q6. CSV export, up to 10,000 rows. When truncated, the file ends with the comment line "
         "'# truncated at 10000 rows' (G6)."
     ),
-    responses={200: {"description": "CSV file."}, **error_responses(ACCOUNT_READ_ERRORS)},
+    responses={200: {"description": "CSV file."}, **error_responses(ACCOUNT_READ_ERRORS, json_route=False)},
 )
 async def query_export(
     account_id: UUID,

@@ -132,3 +132,23 @@ def test_validation_errors_use_the_envelope() -> None:
     assert error["code"] == "VALIDATION_ERROR"
     assert error["retryable"] is False
     assert "amount" in error["message"]
+
+
+def test_q5_month_query_rejects_non_ascii_digits() -> None:
+    response = client.get(
+        f"/api/query/accounts/{uuid.uuid4()}/summary", params={"month": "\uff12\uff10\uff12\uff16-09"}
+    )
+    assert response.status_code == 422
+
+
+def test_every_error_response_is_json_envelope(openapi_spec: dict[str, Any]) -> None:
+    # Guards Q6 in particular: its CSV response class must not leak into error media types.
+    wrong = [
+        (method, path, status, sorted(response.get("content", {})))
+        for path, ops in openapi_spec["paths"].items()
+        for method, op in ops.items()
+        for status, response in op["responses"].items()
+        if not status.startswith("2")
+        and response.get("content") != {"application/json": {"schema": {"$ref": ENVELOPE_REF}}}
+    ]
+    assert wrong == []

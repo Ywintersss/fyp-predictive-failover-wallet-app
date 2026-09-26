@@ -86,3 +86,15 @@ def test_both_types_are_strings_in_both_schema_modes() -> None:
             schema = adapter.json_schema(mode=mode)
             assert schema["type"] == "string"
             assert "pattern" in schema
+
+
+@pytest.mark.parametrize("raw", ['"1\u0664"', '"\uff11"', '"1.\u0665\u0665"'])
+def test_money_in_rejects_non_ascii_digits(raw: str) -> None:
+    # Python's \d matches Unicode digits; the published pattern is read as ASCII-only.
+    with pytest.raises(ValidationError):
+        money_in.validate_json(raw)
+
+
+def test_money_out_rejects_non_ascii_digits() -> None:
+    with pytest.raises(ValidationError):
+        money_out.validate_json('"1\u0664.0000"')
