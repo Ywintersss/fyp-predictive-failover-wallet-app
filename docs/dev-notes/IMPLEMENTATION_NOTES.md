@@ -311,3 +311,10 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** One `phase-b/10` commit.
 - **Affects:** Commit history
 - **Needs review:** No
+
+### CC-036 · Decision · Phase B · 2026-09-26
+- **What:** Dropdown menu and popover use the native `popover` attribute with `popoverTarget` on a real button. A small hook places the popover under its trigger on the `toggle` event. The browser keeps open, close, Escape and light dismiss. The dropdown is a list of buttons, not `role="menu"`, because a menu role promises arrow-key behaviour DESIGN.md does not ask for. The tooltip is CSS-only on hover and focus. The dialog subscribes to its `close` event once and reads the latest `onClose` from a ref, so a re-render can never leave it without a listener.
+- **Why:** DESIGN.md 10.4 asks for the popover attribute. CSS anchor positioning is not relied on.
+- **Alternatives:** A positioning library (rejected: new dependency).
+- **Affects:** `frontend/src/components/disclosure/`
+- **Needs review:** No
