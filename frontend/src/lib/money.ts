@@ -18,6 +18,7 @@ const API_MONEY = /^(0|[1-9][0-9]*)(?:\.([0-9]{1,4}))?$/;
 const DISPLAY_MONEY = /^-?(0|[1-9][0-9]*)(?:\.[0-9]+)?$/;
 // [0-9], not \d, so full-width and other Unicode digits are rejected (CC-021).
 const INPUT_MONEY = /^([0-9]*)(?:\.([0-9]*))?$/;
+const THOUSANDS_GROUPED = /^[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]*)?$/;
 
 export type AmountError = "empty" | "invalid" | "too_many_decimals" | "zero" | "too_large";
 export type AmountParse = { ok: true; sen: bigint } | { ok: false; error: AmountError };
@@ -32,10 +33,17 @@ export const AMOUNT_MESSAGES: Record<AmountError | "over_balance" | "over_cap", 
   over_cap: "Top-ups are limited to RM 10,000.00. Lower the amount.",
 };
 
-/** Parses what a person typed. Commas and spaces are ignored; the result is whole sen. */
+/**
+ * Parses what a person typed; the result is whole sen. Outer spaces are ignored. Commas are
+ * accepted only as thousands separators ("1,250.50"): anything else ("12,50", "1 2") is
+ * ambiguous and rejected, because guessing could move 100 times the intended amount.
+ */
 export const parseAmountInput = (raw: string): AmountParse => {
-  const cleaned = raw.replace(/[\s,]/g, "");
-  if (cleaned === "") return { ok: false, error: "empty" };
+  const trimmed = raw.trim();
+  if (trimmed === "") return { ok: false, error: "empty" };
+  if (/\s/.test(trimmed)) return { ok: false, error: "invalid" };
+  if (trimmed.includes(",") && !THOUSANDS_GROUPED.test(trimmed)) return { ok: false, error: "invalid" };
+  const cleaned = trimmed.replace(/,/g, "");
   const match = INPUT_MONEY.exec(cleaned);
   const whole = match?.[1] ?? "";
   const fraction = match?.[2] ?? "";
@@ -69,8 +77,15 @@ export const normaliseAmountInput = (raw: string): string => {
   return parsed.ok ? senToApiAmount(parsed.sen) : raw;
 };
 
-const displayFormatter = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR" });
-const signedFormatter = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR", signDisplay: "always" });
+// Critical: truncate to whole sen, matching apiMoneyToSen. Rounding up would show a balance
+// the spend check then refuses (1250.0050 would read as RM 1,250.01).
+const displayFormatter = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR", roundingMode: "trunc" });
+const signedFormatter = new Intl.NumberFormat("en-MY", {
+  style: "currency",
+  currency: "MYR",
+  signDisplay: "always",
+  roundingMode: "trunc",
+});
 
 /** Intl formats the decimal string directly, so no float conversion happens (SCREENS.md 1.2.2). */
 export const formatMoney = (value: string): string => {

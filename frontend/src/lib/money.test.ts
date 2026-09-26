@@ -27,6 +27,8 @@ describe("parseAmountInput", () => {
     ["007", 700n],
     ["0.01", 1n],
     ["999999999999999.99", 99999999999999999n],
+    ["12,345,678.9", 1234567890n],
+    ["1,000", 100000n],
   ])("accepts %j as %s sen", (raw, sen) => {
     expect(parseAmountInput(raw)).toEqual({ ok: true, sen });
   });
@@ -45,6 +47,11 @@ describe("parseAmountInput", () => {
     ["0", "zero"],
     ["0.00", "zero"],
     ["1000000000000000", "too_large"],
+    ["12,50", "invalid"],
+    ["1,2,3", "invalid"],
+    ["1 2", "invalid"],
+    [",250", "invalid"],
+    ["1,250,5.00", "invalid"],
   ])("rejects %j as %s", (raw, error) => {
     expect(parseAmountInput(raw)).toEqual({ ok: false, error });
   });
@@ -99,15 +106,27 @@ describe("formatMoney", () => {
   test.each([
     ["1234567.8900", `RM${NBSP}1,234,567.89`],
     ["250", `RM${NBSP}250.00`],
-    ["0.0050", `RM${NBSP}0.01`],
-    ["0.0049", `RM${NBSP}0.00`],
-    ["0.015", `RM${NBSP}0.02`],
-  ])("%s displays as %j (half-expand rounding at 2 places)", (value, text) => {
+    ["0.0050", `RM${NBSP}0.00`],
+    ["0.0099", `RM${NBSP}0.00`],
+    ["0.015", `RM${NBSP}0.01`],
+    ["1250.0050", `RM${NBSP}1,250.00`],
+  ])("%s displays as %j (truncated to whole sen, never rounded up)", (value, text) => {
     expect(formatMoney(value)).toBe(text);
   });
 
   test.each(["", "abc", "1e3", "1,000"])("throws for %j", (value) => {
     expect(() => formatMoney(value)).toThrow(MoneyFormatError);
+  });
+
+  test("the displayed balance never exceeds what checkAmount lets you spend", () => {
+    for (const balance of ["1250.0050", "0.0099", "999.9999", "10.0100"]) {
+      const shownSen = BigInt(formatMoney(balance).replace(/[^0-9]/g, ""));
+      expect(shownSen, balance).toBe(apiMoneyToSen(balance));
+    }
+  });
+
+  test("signed amounts truncate too", () => {
+    expect(formatSignedMoney("250.0099", "+")).toBe(`+RM${NBSP}250.00`);
   });
 
   test("signed amounts carry the sign in the text (DESIGN.md 7.6)", () => {
