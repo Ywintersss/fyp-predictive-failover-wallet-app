@@ -1,9 +1,9 @@
 # Implementation notes
 
 ## Current state
-- Phase: A approved and tagged `checkpoint-a`. Phase B planned, not started
-- Last checkpoint: A (2026-09-26, addendum applied)
-- Waiting on the user: approval of the Phase B plan `docs/superpowers/plans/2026-09-26-phase-b-frontend-foundation.md`
+- Phase: B complete, waiting for approval
+- Last checkpoint: B (2026-09-26)
+- Waiting on the user: Checkpoint B approval, decision on CC-037
 - Open review items: CC-037
 
 ## Entries
@@ -325,3 +325,59 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** For (1), round the check up instead (rejected: shows money that is not there).
 - **Affects:** `frontend/src/lib/money.ts`, `frontend/src/lib/theme.ts`, `frontend/src/components/disclosure/Dialog.tsx`, `frontend/src/components/actions/ThemeToggle.tsx`, `frontend/src/test/setup.ts`
 - **Needs review:** No
+
+## Checkpoint B report · 2026-09-26
+1. **Built:** `frontend/` is a Vite 8.3.1, React 19.3.0, TypeScript 5.9.3 and Tailwind 4.3.3 app on Node 24.21.0.
+   - **Styling:** Violet Ledger tokens in `tokens.css`, mapped through `@theme inline`, with Tailwind's default palette removed. Plus Jakarta Sans and JetBrains Mono are self-hosted, and a pre-paint theme script feeds a shared theme store.
+   - **Data layer:** API types generated from `contract/openapi.json`. Money helpers keep decimal strings and compare in BigInt sen, with display truncated to whole sen. One openapi-fetch client adds the 5s timeout in middleware, and `classify()` implements SCREENS.md 2.2. The TanStack Query client has retries off.
+   - **Components:** all DESIGN.md 10 components, built on native elements.
+   - **Review page:** a dev-only `/dev/components` page with every component in every state and a theme switch.
+   - **Final review:** a fresh reviewer found 0 critical and 4 important issues, all fixed test-first (CC-038). The 13 minor findings are deferred and listed below.
+2. **Acceptance:**
+   - `npm run build`: pass.
+   - `npm run typecheck` (`tsc --noEmit`): pass.
+   - `npm test`: 20 files, 224 tests, all pass.
+   - Raw hex outside `src/styles/tokens.css`: none. `dark:` in any component: none. `type="number"`: none. `parseFloat(` or `Number(`: none. `src/test/guards.test.ts` runs these searches on every test run. Unary `+` on money cannot be grepped reliably; checked by hand and by the reviewer, and the money module has no numeric conversion.
+   - The production bundle contains neither the `/dev/components` route nor the page's text. The build has one JS chunk.
+   - Visual check: full-page screenshots of `/dev/components` in light and dark match DESIGN.md. At 375px wide there is no horizontal scroll. The only console error is a missing `favicon.ico`.
+3. **Needs review:** CC-037 (spec change request: light `danger-fg` on `danger-bg` is 4.41:1, not the 4.83:1 DESIGN.md states). No deviation candidates: the 5s UI timeout and no-retry rules are implemented as specified.
+4. **Open questions:** CC-037. Until it is decided, `tokens.css` keeps the DESIGN.md values and the token test records the pair with a 4.4 floor.
+5. **Differs from the brief:**
+   - `msw` deferred to Phase C (CC-030).
+   - Step 10 split into six commits (CC-034).
+   - The inline theme script is JavaScript (CC-033).
+   - Review fixes are in extra `phase-b/review` commits (CC-038).
+   - Test-level rulings are listed in the plan ledger: the NBSP text query, the ambiguous "Reachable" query, reading `index.html` from the Vitest root, and the table parser for rows with an empty first cell.
+6. **Next phase needs:** approval of this checkpoint and a decision on CC-037. Phase C should pick up these deferred review items: match the returned transaction `id` on writes; set `refetchOnReconnect: false` for the read freeze; wrap balance and form rendering in the error boundary; use a cause-neutral default message in `UnknownOutcome`. The Phase C plan is written after approval.
+
+**What to look at on `/dev/components`, in both themes:**
+- **Accent colours:**
+  - The primary button is violet with white text in light, and lime with near-black text in dark. There is no white text on lime.
+  - Lime appears only on small surfaces: primary buttons, the selected segment, the focus ring, links and the tab underline. There are no lime cards or banners.
+- **Focus ring:** Tab through the page. Each control shows a 2px ring with a 2px gap, never on mouse click.
+- **Status colours:** status badges and alerts each have an icon and a word. Dark success is emerald and dark warning is orange, both clearly different from lime.
+- **Amounts and IDs:** `+RM 250.00` and `-RM 250.00` line up in the table. The ID shows `3f2a9c…81be` in JetBrains Mono, and Copy shows a toast.
+- **Amount input:**
+  - Type `250.5` and tab away: it becomes `250.50`.
+  - Type `12,50` and tab away: it stays as typed. The Phase C forms will show the error message.
+- **Review dialog:** it opens modally, Escape closes it, and focus returns to Review.
+- **Theme toggles:** the header toggle and the Theme row toggle always agree.
+- **Disabled buttons:** a disabled button with a reason shows the reason underneath.
+- **Banners:** run-lock (info) sits above connection-lost (warning), directly under the header.
+- **Narrow screens:** under 640px wide, navigation collapses into the Menu button and the page does not scroll sideways.
+- **Reduced motion:** with it turned on in the OS, the skeleton does not pulse and the spinner does not spin.
+
+Deferred minor findings from the review:
+- The `IdText` copy-failure message asks the user to select the ID, but the visible text is truncated.
+- The `UnknownOutcome` default message names a timeout.
+- Writes count any JSON object as `sent`.
+- Any `AbortError` is labelled a timeout in debug.
+- `AbortSignal.any` needs Safari 17.4 or later.
+- `Tabs` sets `aria-controls` on inactive tabs.
+- Popovers are not repositioned on scroll.
+- `Tooltip` overwrites an existing description and has no Escape dismissal.
+- `Button` replaces a caller's `aria-describedby`.
+- `DropdownMenu` keys items by label.
+- `AccountPicker` options carry only the short ID.
+- Money formatting throws inside render on malformed data.
+- There is no automated check for unary `+`.
