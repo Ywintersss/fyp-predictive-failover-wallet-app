@@ -1,0 +1,60 @@
+"""Error envelope shared by every public endpoint."""
+
+import uuid
+from enum import StrEnum
+
+from pydantic import BaseModel, Field
+
+
+class ErrorCode(StrEnum):
+    """Codes from SCREENS.md Section 2.2, plus TRANSACTION_NOT_FOUND and INTERNAL_ERROR (CC-004)."""
+
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    SAME_ACCOUNT = "SAME_ACCOUNT"
+    CURRENCY_MISMATCH = "CURRENCY_MISMATCH"
+    INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS"
+    ACCOUNT_NOT_FOUND = "ACCOUNT_NOT_FOUND"
+    TRANSACTION_NOT_FOUND = "TRANSACTION_NOT_FOUND"
+    IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT"
+    DB_UNAVAILABLE = "DB_UNAVAILABLE"
+    UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+
+
+# "retryable" tells a person that trying again later may work. It never
+# licenses an automatic retry: nothing in any layer retries by itself.
+RETRYABLE: dict[ErrorCode, bool] = {
+    ErrorCode.VALIDATION_ERROR: False,
+    ErrorCode.SAME_ACCOUNT: False,
+    ErrorCode.CURRENCY_MISMATCH: False,
+    ErrorCode.INSUFFICIENT_FUNDS: False,
+    ErrorCode.ACCOUNT_NOT_FOUND: False,
+    ErrorCode.TRANSACTION_NOT_FOUND: False,
+    ErrorCode.IDEMPOTENCY_CONFLICT: False,
+    ErrorCode.DB_UNAVAILABLE: True,
+    ErrorCode.UPSTREAM_UNAVAILABLE: True,
+    ErrorCode.INTERNAL_ERROR: False,
+}
+
+
+class ErrorBody(BaseModel):
+    code: ErrorCode
+    message: str = Field(description="Human-readable summary. Not for display without mapping.")
+    retryable: bool = Field(description="True when a manual retry later may succeed. Never retry automatically.")
+    request_id: str = Field(description="Correlates the response with server logs.")
+
+
+class ErrorEnvelope(BaseModel):
+    error: ErrorBody
+
+
+def make_error(code: ErrorCode, message: str, request_id: str | None = None) -> ErrorEnvelope:
+    """Build an envelope with the standard retryable flag for the code."""
+    return ErrorEnvelope(
+        error=ErrorBody(
+            code=code,
+            message=message,
+            retryable=RETRYABLE[code],
+            request_id=request_id or uuid.uuid4().hex,
+        )
+    )
