@@ -126,3 +126,17 @@
 - **Alternatives:** T2 lists only `DB_UNAVAILABLE`.
 - **Affects:** T2 route responses
 - **Needs review:** Yes
+
+### CC-018 · Dependency added · Phase A · 2026-09-26
+- **What:** Dev dependency `httpx==0.28.1` replaced by `httpx2==2.13.1`. Supersedes the httpx part of CC-011.
+- **Why:** The Starlette version pulled in by FastAPI 0.141.1 imports `httpx2` for `TestClient` and emits a deprecation warning when it falls back to `httpx`.
+- **Alternatives:** Keep `httpx` and ignore the warning (rejected: noisy test output, and the fallback may be removed).
+- **Affects:** `contract/pyproject.toml`, `contract/uv.lock`
+- **Needs review:** No
+
+### CC-019 · Decision · Phase A · 2026-09-26
+- **What:** Stub routes return 501 with the envelope and code `INTERNAL_ERROR`. 501 is not documented in the spec.
+- **Why:** The brief asks for 501 from every route. A `NOT_IMPLEMENTED` code would leak a stub-only value into the enum the UI classifies.
+- **Alternatives:** Add `NOT_IMPLEMENTED` to `ErrorCode` (rejected for the reason above).
+- **Affects:** `contract/wallet_contract/app.py`
+- **Needs review:** No
