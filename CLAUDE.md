@@ -1,6 +1,6 @@
 # Project rules
 
-Prototype wallet for a final year project on proactive database failover. The brief is `docs/CC_KICKOFF.md`. The running log is `docs/dev-notes/IMPLEMENTATION_NOTES.md`.
+Prototype wallet for a final year project on proactive database failover. The brief is `docs/CC_KICKOFF.md`. The running log starts at `docs/dev-notes/IMPLEMENTATION_NOTES.md` (current state and an index). Entries live in one file per checkpoint (`docs/dev-notes/checkpoint-a.md`, `checkpoint-b.md`, ...); new entries go in the file for the phase in progress.
 
 ## Standing rules (copied from `docs/CC_KICKOFF.md` Section 3)
 
