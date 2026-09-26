@@ -262,3 +262,17 @@ Review decisions applied, each logged as a superseding entry:
 - Deferred minors fixed: "same payload" defined (CC-028), `format: uuid` for client IDs (CC-029). The other three stay deferred.
 
 Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.json`. OpenAPI 3.1 valid. No em dashes in the notes, the contract README or SCREENS.md. T2 responses are now 200, 201, 404, 409, 422, 500, 503, with 503 limited to `DB_UNAVAILABLE`. All other endpoint codes are unchanged from the table above. Tagged `checkpoint-a` on main.
+
+### CC-030 · Dependency added · Phase B · 2026-09-26
+- **What:** `frontend/` dependencies, installed with `--save-exact`. Runtime: `react` 19.3.0, `react-dom` 19.3.0, `react-router` 8.4.0, `@tanstack/react-query` 5.104.0, `openapi-fetch` 0.17.0, `lucide-react` 1.48.0, `@fontsource-variable/plus-jakarta-sans` 5.3.0, `@fontsource-variable/jetbrains-mono` 5.3.0. Dev: `vite` 8.3.1, `@vitejs/plugin-react` 6.1.1, `tailwindcss` 4.3.3, `@tailwindcss/vite` 4.3.3, `typescript` 5.9.3, `openapi-typescript` 7.13.0, `vitest` 5.0.2, `jsdom` 30.1.1, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `@testing-library/jest-dom` 7.0.1, `@types/react` 19.3.0, `@types/react-dom` 19.3.0, `@types/node` 24.19.0 (latest 24.x on 2026-09-26). `.npmrc` sets `save-exact=true` and `engine-strict=true`. `msw` 2.15.0 is deferred to Phase C, where it is first used.
+- **Why:** Brief Section 5.2. `@testing-library/user-event` is not in the brief, so keyboard tests use `fireEvent`.
+- **Alternatives:** Install `msw` now (rejected: unused until Phase C).
+- **Affects:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/.npmrc`
+- **Needs review:** No
+
+### CC-031 · Decision · Phase B · 2026-09-26
+- **What:** `src/test/setup.ts` adds test-only stand-ins for browser APIs that jsdom 30.1.1 lacks: `window.matchMedia`, and `HTMLDialogElement.prototype.showModal` and `close`. Tests of pure logic (`money`, `api`, `schema`, `tokens`, `guards`) run in Vitest's `node` environment, because jsdom's `AbortSignal` is not accepted by Node's `Request`.
+- **Why:** Checked on 2026-09-26: jsdom 30.1.1 has no `showModal`, `close`, `showPopover` or `matchMedia`.
+- **Alternatives:** A browser test runner (rejected: new dependency, and the brief pins jsdom).
+- **Affects:** `frontend/src/test/setup.ts`, test file headers
+- **Needs review:** No
