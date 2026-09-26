@@ -57,7 +57,8 @@ Rules:
 | `blue-50` | `#eff6ff` | `orange-950` | `#2d1a0c` |
 | `blue-700` | `#1d4ed8` | `red-50` | `#fef2f2` |
 | `blue-400` | `#60a5fa` | `red-600` | `#dc2626` |
-| `blue-950` | `#0f1d33` | `red-400` | `#f87171` |
+| `blue-950` | `#0f1d33` | `red-700` | `#b91c1c` |
+| | | `red-400` | `#f87171` |
 | | | `red-950` | `#2d1414` |
 
 ### 3.2 Semantic tokens (mirrors tokens.css)
@@ -79,8 +80,8 @@ Contrast is measured against the canvas or surface the token sits on. Status pai
 | `accent-text`, `focus-ring` | `#7624f4` | `#c8ff00` | 6.16 / 15.58 |
 | `accent-subtle` | `#f3ecff` | `#1c2308` | accent text on it 5.48 / 13.73 |
 | `success-fg` / `success-bg` | `#15803d` / `#ecfdf3` | `#34d399` / `#0d2a20` | 4.76 / 7.98 |
-| `warning-fg` / `warning-bg` | `#b45309` / `#fffbeb` | `#fb923c` / `#2d1a0c` | 5.02 / 7.34 |
-| `danger-fg` / `danger-bg` | `#dc2626` / `#fef2f2` | `#f87171` / `#2d1414` | 4.83 / 6.21 |
+| `warning-fg` / `warning-bg` | `#b45309` / `#fffbeb` | `#fb923c` / `#2d1a0c` | 4.84 / 7.34 |
+| `danger-fg` / `danger-bg` | `#b91c1c` / `#fef2f2` | `#f87171` / `#2d1414` | 5.91 / 6.21 |
 | `danger-fill` / `on-danger` | `#dc2626` / `#ffffff` | `#f87171` / `#0a0b0f` | 4.83 / 7.11 |
 | `info-fg` / `info-bg` | `#1d4ed8` / `#eff6ff` | `#60a5fa` / `#0f1d33` | 6.16 / 6.64 |
 

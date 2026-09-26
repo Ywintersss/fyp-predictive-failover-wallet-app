@@ -65,6 +65,16 @@ for (const row of tableRows(section("### 3.2", "### 3.3"))) {
   });
 }
 
+// DESIGN.md 3.2 status rows: | `x-fg` / `x-bg` | ... | ... | `light / dark` contrast of fg on its own tint |
+const statusPairs = tableRows(section("### 3.2", "### 3.3")).flatMap((row) => {
+  const [tokenCell = "", , , contrastCell = ""] = cells(row);
+  const [fg, bg] = ticked(tokenCell);
+  const status = /^(\w+)-fg$/.exec(fg ?? "")?.[1];
+  if (!status || bg !== `${status}-bg`) return [];
+  const [light, dark] = contrastCell.split("/").map((part) => part.trim());
+  return [{ fg: `${status}-fg`, bg: `${status}-bg`, light, dark }];
+});
+
 // DESIGN.md 5.2: | `name` | size / line | weight | notes |
 const typeScale = tableRows(section("### 5.2", "### 5.3")).map((row) => {
   const [nameCell = "", sizeCell = "", weight = ""] = cells(row);
@@ -120,11 +130,6 @@ const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
-// Known spec defect raised as CC-037: DESIGN.md 3.2 lists light danger-fg on danger-bg at 4.83:1,
-// but red-600 on red-50 measures 4.41:1. The floor stops it getting worse until the spec change
-// is decided. Remove this entry when DESIGN.md is updated.
-const KNOWN_SHORTFALLS = new Map<string, number>([["light:danger-fg:danger-bg", 4.4]]);
-
 describe.each(["light", "dark"] as const)("contrast in %s (DESIGN.md 3.2 and 12.10)", (theme) => {
   const c = (fg: string, bg: string) => contrast(resolve(`--vl-${fg}`, theme), resolve(`--vl-${bg}`, theme));
 
@@ -134,7 +139,7 @@ describe.each(["light", "dark"] as const)("contrast in %s (DESIGN.md 3.2 and 12.
     }
   });
 
-  // Light danger-fg and success-fg measure about 4.4:1 on bg-muted, so they are only used on canvas and surface.
+  // Status text is placed on canvas and surface (or its own tint, below), never on bg-muted.
   test.each(["danger-fg", "success-fg"])("%s text passes 4.5:1 on canvas and surface", (fg) => {
     for (const bg of ["bg-canvas", "bg-surface"]) {
       expect(c(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
@@ -153,16 +158,23 @@ describe.each(["light", "dark"] as const)("contrast in %s (DESIGN.md 3.2 and 12.
     ["on-accent", "accent-pressed"],
     ["on-danger", "danger-fill"],
     ["accent-text", "accent-subtle"],
-    ["success-fg", "success-bg"],
-    ["warning-fg", "warning-bg"],
-    ["danger-fg", "danger-bg"],
-    ["info-fg", "info-bg"],
     ["fg", "info-bg"],
     ["fg", "warning-bg"],
     ["fg", "danger-bg"],
     ["fg", "success-bg"],
   ])("%s on %s passes 4.5:1", (fg, bg) => {
-    const floor = KNOWN_SHORTFALLS.get(`${theme}:${fg}:${bg}`);
-    expect(c(fg, bg)).toBeGreaterThanOrEqual(floor ?? 4.5);
+    expect(c(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Every status foreground is measured on its own tint, and the figure DESIGN.md 3.2 prints
+  // must be the measured value to two decimals, so the table cannot drift again (CC-037).
+  test("all four status pairs were read from DESIGN.md 3.2", () => {
+    expect(statusPairs.map((pair) => pair.fg)).toEqual(["success-fg", "warning-fg", "danger-fg", "info-fg"]);
+  });
+
+  test.each(statusPairs)("$fg on $bg passes 4.5:1 and matches the DESIGN.md figure", (pair) => {
+    const measured = c(pair.fg, pair.bg);
+    expect(measured).toBeGreaterThanOrEqual(4.5);
+    expect(measured.toFixed(2)).toBe(pair[theme]);
   });
 });

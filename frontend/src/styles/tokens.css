@@ -42,6 +42,7 @@
   --vl-orange-950: #2d1a0c;
   --vl-red-50: #fef2f2;
   --vl-red-600: #dc2626;
+  --vl-red-700: #b91c1c;
   --vl-red-400: #f87171;
   --vl-red-950: #2d1414;
 
@@ -64,7 +65,7 @@
   --vl-success-bg: var(--vl-green-50);
   --vl-warning-fg: var(--vl-amber-700);
   --vl-warning-bg: var(--vl-amber-50);
-  --vl-danger-fg: var(--vl-red-600);
+  --vl-danger-fg: var(--vl-red-700);
   --vl-danger-bg: var(--vl-red-50);
   --vl-danger-fill: var(--vl-red-600);
   --vl-on-danger: var(--vl-gray-0);
