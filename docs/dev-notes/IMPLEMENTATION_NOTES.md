@@ -140,3 +140,10 @@
 - **Alternatives:** Add `NOT_IMPLEMENTED` to `ErrorCode` (rejected for the reason above).
 - **Affects:** `contract/wallet_contract/app.py`
 - **Needs review:** No
+
+### CC-020 · Decision · Phase A · 2026-09-26
+- **What:** Tests were committed with the brief step they cover (money tests in step 2, route and schema tests in step 7, determinism in step 8). The step 10 commit adds the OpenAPI 3.1 validation test.
+- **Why:** Test-first development needs each test in place before its code. Holding all tests to step 10 would mean writing code untested for eight commits.
+- **Alternatives:** All tests in one step 10 commit, as the brief's step list implies.
+- **Affects:** `contract/tests/`, commit history
+- **Needs review:** No
