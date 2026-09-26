@@ -1,1 +1,40 @@
 # wallet-contract
+
+Pydantic models and the public OpenAPI contract for the FYP wallet. The UI generates its types from `openapi.json`. Nobody writes API types by hand.
+
+## Regenerate the spec
+
+From `contract/`:
+
+```bash
+uv sync
+uv run pytest
+uv run python scripts/export_openapi.py
+```
+
+Commit `openapi.json` with the model change that caused it. Running the export on an unchanged contract leaves no git diff. `tests/test_export.py` fails if the committed file is stale. After regenerating, run `npm run gen:api` in `frontend/`.
+
+## Contract rules
+
+1. Money is a decimal string on the wire. Requests accept up to 2 decimal places (`"250.50"`). Responses always carry 4 (`"250.5000"`), matching `NUMERIC(19,4)`. JSON numbers are rejected.
+2. Every error uses one envelope: `{ "error": { "code", "message", "retryable", "request_id" } }`. The codes are listed in `wallet_contract/errors.py`.
+3. `retryable: true` means a person may try again later. It never allows an automatic retry.
+4. Lists use `{ "items": [...], "next_cursor": "..." | null }`.
+5. `/internal/*`, `/healthz` and `/metrics` are not in the public spec.
+
+## Rules for the real services
+
+These are settled. The real services must follow them.
+
+1. A transfer is one database transaction on the primary: deduct, credit and record together. The Account Service call before it is a read-only existence check.
+2. Rejected attempts write nothing. Every `transactions` row is a committed money movement. There are no `pending` or `failed` statuses. Top-ups are rows too, so T3 finds both.
+3. Transfer, top-up and account IDs are client-generated UUIDv4 values. A repeated request with the same ID and the same payload returns 200 and the original result. With a different payload it returns 409 `IDEMPOTENCY_CONFLICT`.
+4. There are no automatic retries anywhere on the write path. Timeouts: UI requests 5s, service to service 2s, database connect 2s, `statement_timeout` 3s.
+5. N1 runs after the response. The Transaction Service commits, returns 201, and then calls `POST /internal/notifications` through FastAPI `BackgroundTasks` with a 2s timeout and no retry. A failure is logged and counted in `notifications_dropped_total`. It never changes the transfer result. A notification lost between commit and call is an accepted limitation, stated in the methodology.
+6. Query endpoints read from the replica only. T3 reads from the primary.
+7. L1 (`/api/loadgen/status`) never touches a database.
+8. `/healthz` never touches a database. Connection pool pre-ping is allowed and is stated in the methodology.
+9. All timestamps are `TIMESTAMPTZ`. Monthly summaries (Q5) use `Asia/Kuala_Lumpur` month boundaries.
+10. S1 is served by each service at its own exact path, `GET /api/status/{service}`, and Ingress routes each one by exact match (G9). A down database returns 200 with `db_reachable: false`.
+11. Q6 stops at 10,000 rows and, when it does, ends the file with the line `# truncated at 10000 rows` (G6).
+12. N3 marks read every notification for the account created at or before `up_to_id`. An unknown `up_to_id` returns 422.
