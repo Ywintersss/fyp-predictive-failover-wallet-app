@@ -1,10 +1,10 @@
 # Implementation notes
 
 ## Current state
-- Phase: A complete, waiting for approval
-- Last checkpoint: A (2026-09-26)
-- Waiting on the user: Checkpoint A approval, decisions on CC-002 and CC-022
-- Open review items: CC-002, CC-015, CC-017, CC-021, CC-022
+- Phase: A approved and tagged `checkpoint-a`. Phase B planned, not started
+- Last checkpoint: A (2026-09-26, addendum applied)
+- Waiting on the user: approval of the Phase B plan `docs/superpowers/plans/2026-09-26-phase-b-frontend-foundation.md`
+- Open review items: none
 
 ## Entries
 
@@ -251,3 +251,14 @@ Deferred minor findings from the review, left for later unless you want them now
 - **Alternatives:** Keep `uuid4` (rejected).
 - **Affects:** `contract/wallet_contract/idempotency.py` (`ClientId`), request models, `openapi.json`
 - **Needs review:** No
+
+### Checkpoint A addendum · 2026-09-26
+Review decisions applied, each logged as a superseding entry:
+- CC-002 rejected: Node 24 LTS through fnm, v24.21.0 installed, `.nvmrc` is `24` (CC-023).
+- CC-022 option (a): `Transaction` gains `from_name` (null for top-ups) and `to_name`, joined at query time (CC-024).
+- CC-015 replaced by an approved spec change: tabs All, Money in, Money out; Q3 `direction` is `in` or `out`, and `in` and Q5 `money_in` include top-ups. SCREENS.md 4.1, 4.4 and G10 updated (CC-025).
+- CC-017 rejected: T2 checks existence inside its own transaction and no longer documents `UPSTREAM_UNAVAILABLE` (CC-026).
+- CC-021 approved (CC-027).
+- Deferred minors fixed: "same payload" defined (CC-028), `format: uuid` for client IDs (CC-029). The other three stay deferred.
+
+Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.json`. OpenAPI 3.1 valid. No em dashes in the notes, the contract README or SCREENS.md. T2 responses are now 200, 201, 404, 409, 422, 500, 503, with 503 limited to `DB_UNAVAILABLE`. All other endpoint codes are unchanged from the table above. Tagged `checkpoint-a` on main.
