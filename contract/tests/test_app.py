@@ -167,3 +167,12 @@ def test_only_transfers_document_upstream_unavailable_cc_026(openapi_spec: dict[
     assert "UPSTREAM_UNAVAILABLE" in codes_503("/api/transfers")
     assert "UPSTREAM_UNAVAILABLE" not in codes_503("/api/topups")
     assert "DB_UNAVAILABLE" in codes_503("/api/topups")
+
+
+@pytest.mark.parametrize("path", ["/api/accounts", "/api/transfers", "/api/topups"])
+def test_idempotent_routes_define_same_payload(openapi_spec: dict[str, Any], path: str) -> None:
+    assert '"250.5" equals "250.50"' in openapi_spec["paths"][path]["post"]["description"]
+
+
+def test_no_nonstandard_uuid4_format(openapi_spec: dict[str, Any]) -> None:
+    assert not [node for node in _walk(openapi_spec) if node.get("format") == "uuid4"]

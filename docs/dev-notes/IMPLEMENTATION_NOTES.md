@@ -230,3 +230,24 @@ Deferred minor findings from the review, left for later unless you want them now
 - **Alternatives:** Keep T1 and T2 symmetric (CC-017, rejected).
 - **Affects:** `contract/wallet_contract/app.py`, `contract/README.md`, `openapi.json`. Phase C: `UPSTREAM_UNAVAILABLE` copy applies to `/send` only.
 - **Needs review:** No
+
+### CC-027 · Decision · Phase A · 2026-09-26
+- **What:** CC-021 approved by the user at the Checkpoint A review. The money and month patterns keep `[0-9]` in place of `\d`.
+- **Why:** Recorded so CC-021 no longer shows as open.
+- **Alternatives:** None.
+- **Affects:** None beyond CC-021
+- **Needs review:** No
+
+### CC-028 · Decision · Phase A · 2026-09-26
+- **What:** The idempotency rule defines "same payload": payloads are compared on validated values, with amounts compared as Decimal, so "250.5" equals "250.50". The README adds that an omitted optional field and an explicit null are the same value, which follows from comparing validated values. The rule is in the T1, T2 and A1 descriptions and in `contract/README.md`.
+- **Why:** Deferred minor finding from the Phase A review, which the user asked to fix at Checkpoint A. A backend that hashed raw bodies would return 409 on a harmless re-send.
+- **Alternatives:** Compare raw bytes (rejected by the user's decision).
+- **Affects:** `contract/wallet_contract/idempotency.py`, `contract/README.md`, `openapi.json`
+- **Needs review:** No
+
+### CC-029 · Decision · Phase A · 2026-09-26
+- **What:** Client-generated IDs (T1, T2, A1 `id`) publish `format: uuid` instead of the non-standard `uuid4`. Validation still requires version 4, and the description says UUIDv4.
+- **Why:** Deferred minor finding from the Phase A review, which the user asked to fix. Strict JSON Schema validators reject unknown formats.
+- **Alternatives:** Keep `uuid4` (rejected).
+- **Affects:** `contract/wallet_contract/idempotency.py` (`ClientId`), request models, `openapi.json`
+- **Needs review:** No

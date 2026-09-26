@@ -5,9 +5,9 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import UUID4, AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
-from wallet_contract.idempotency import IDEMPOTENCY_RULE
+from wallet_contract.idempotency import IDEMPOTENCY_RULE, ClientId
 from wallet_contract.money import MoneyOut, PositiveMoneyIn
 
 TOPUP_CAP = Decimal("10000.00")
@@ -27,7 +27,7 @@ class TransferCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID4 = Field(description=IDEMPOTENCY_RULE)
+    id: ClientId = Field(description=IDEMPOTENCY_RULE)
     from_account_id: UUID
     to_account_id: UUID
     amount: PositiveMoneyIn
@@ -52,7 +52,7 @@ class TopUpCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID4 = Field(description=IDEMPOTENCY_RULE)
+    id: ClientId = Field(description=IDEMPOTENCY_RULE)
     account_id: UUID
     amount: TopUpAmount
 
