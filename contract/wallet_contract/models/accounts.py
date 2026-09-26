@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import UUID4, AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
+from wallet_contract.idempotency import ACCOUNT_ID_NOTE
 from wallet_contract.money import MoneyOut
 
 OwnerName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -15,7 +16,7 @@ class AccountCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    id: UUID4 | None = None
+    id: UUID4 | None = Field(default=None, description=ACCOUNT_ID_NOTE)
     owner_name: OwnerName
     currency: Literal["MYR"] = "MYR"
 
