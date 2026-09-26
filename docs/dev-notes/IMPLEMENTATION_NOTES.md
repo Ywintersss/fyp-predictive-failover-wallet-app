@@ -304,3 +304,10 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** Pass `signal` at every call site (rejected: easy to miss one).
 - **Affects:** `frontend/src/lib/api.ts`
 - **Needs review:** No
+
+### CC-034 · Decision · Phase B · 2026-09-26
+- **What:** Brief step 10 (components) is committed as six commits, `phase-b/10a` to `phase-b/10f`, one per DESIGN.md 10 group.
+- **Why:** About 40 components in one commit would be too large to review. Each commit still names the phase and the step.
+- **Alternatives:** One `phase-b/10` commit.
+- **Affects:** Commit history
+- **Needs review:** No
