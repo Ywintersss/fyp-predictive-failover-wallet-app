@@ -318,3 +318,10 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** A positioning library (rejected: new dependency).
 - **Affects:** `frontend/src/components/disclosure/`
 - **Needs review:** No
+
+### CC-038 · Decision · Phase B · 2026-09-26
+- **What:** Fixes from the final Phase B review. (1) Money display truncates to whole sen (`roundingMode: "trunc"`), matching `apiMoneyToSen`, so a balance of 1250.0050 shows RM 1,250.00 and never more than can be spent. The plan had pinned half-expand rounding; that test was corrected. (2) Amount input accepts commas only as thousands separators and rejects inner spaces, so "12,50" is an error, not RM 1,250.00. (3) `Dialog` calls `onClose` only when the user dismisses it; a close caused by the `open` prop returns focus but does not call back, so it cannot undo a newer parent state. The jsdom stub now dispatches `close` asynchronously, as browsers do. (4) Theme state is one module-level store read with `useSyncExternalStore`, with a single OS listener, and each `ThemeToggle` gets a unique radio group name, so several toggles on one page agree.
+- **Why:** Found by the final Phase B review. (1) and (2) affect the money a person sees or sends; (3) would let a late close erase an `unknown` outcome in Phase C.
+- **Alternatives:** For (1), round the check up instead (rejected: shows money that is not there).
+- **Affects:** `frontend/src/lib/money.ts`, `frontend/src/lib/theme.ts`, `frontend/src/components/disclosure/Dialog.tsx`, `frontend/src/components/actions/ThemeToggle.tsx`, `frontend/src/test/setup.ts`
+- **Needs review:** No
