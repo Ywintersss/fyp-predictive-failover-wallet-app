@@ -1,10 +1,10 @@
 # Implementation notes
 
 ## Current state
-- Phase: A
-- Last checkpoint: none
-- Waiting on the user: review of the design doc `docs/superpowers/specs/2026-09-26-wallet-kickoff-design.md`
-- Open review items: CC-002
+- Phase: A complete, waiting for approval
+- Last checkpoint: A (2026-09-26)
+- Waiting on the user: Checkpoint A approval, decisions on CC-002 and CC-022
+- Open review items: CC-002, CC-015, CC-017, CC-021, CC-022
 
 ## Entries
 
@@ -161,3 +161,44 @@
 - **Alternatives:** (a) Add nullable `from_name` and `to_name` to `Transaction`. (b) Keep IDs and let Phase C look names up with Q2.
 - **Affects:** `Transaction` model, Phase C receipt route
 - **Needs review:** Yes
+
+## Checkpoint A report · 2026-09-26
+1. **Built:** `contract/` is a uv package, `wallet_contract`. It has string money types (`MoneyIn`, `MoneyOut`), the error envelope with 10 codes, and models for all 16 public endpoints grouped by service, with G1 to G9 applied. The internal N1 model is excluded from the public spec. A stub FastAPI app returns 501 with the envelope on every route and declares every success and error response. A deterministic export script writes the committed `contract/openapi.json`. The README holds the regeneration steps and the backend rules. A fresh reviewer checked the whole phase and found no critical issues and 2 important ones. Both are fixed test-first (CC-021, plus JSON error media types on Q6).
+2. **Acceptance:**
+   - `uv run pytest`: 87 passed. Pass.
+   - `uv run python scripts/export_openapi.py` run twice, then `git status --porcelain openapi.json` is empty. Pass.
+   - OpenAPI 3.1 validation with `openapi-spec-validator` 0.9.0. Pass.
+   - No em dashes in the notes or the contract README. Pass.
+   - Endpoints:
+
+     | Method | Path | Responses |
+     |---|---|---|
+     | POST | `/api/accounts` (A1) | 200, 201, 409, 422, 500, 503 |
+     | GET | `/api/accounts/{account_id}` (A2) | 200, 404, 422, 500, 503 |
+     | POST | `/api/transfers` (T1) | 200, 201, 404, 409, 422, 500, 503 |
+     | POST | `/api/topups` (T2) | 200, 201, 404, 409, 422, 500, 503 |
+     | GET | `/api/transactions/{transaction_id}` (T3) | 200, 404, 422, 500, 503 |
+     | GET | `/api/query/accounts` (Q1) | 200, 422, 500, 503 |
+     | GET | `/api/query/accounts/{account_id}` (Q2) | 200, 404, 422, 500, 503 |
+     | GET | `/api/query/accounts/{account_id}/transactions` (Q3) | 200, 404, 422, 500, 503 |
+     | GET | `/api/query/transactions/{transaction_id}` (Q4) | 200, 404, 422, 500, 503 |
+     | GET | `/api/query/accounts/{account_id}/summary` (Q5) | 200, 404, 422, 500, 503 |
+     | GET | `/api/query/accounts/{account_id}/export.csv` (Q6) | 200 (text/csv), 404, 422, 500, 503 |
+     | GET | `/api/query/accounts/{account_id}/recipients` (Q7) | 200, 404, 422, 500, 503 |
+     | GET | `/api/notifications` (N2) | 200, 422, 500, 503 |
+     | POST | `/api/notifications/read` (N3) | 200, 422, 500, 503 |
+     | GET | `/api/loadgen/status` (L1) | 200, 500 |
+     | GET | `/api/status/{service}` (S1) | 200, 422, 500 |
+
+     All error responses use the envelope as `application/json`. 501 from the stub is not documented (CC-019).
+3. **Needs review:** No deviation candidates in Phase A. Nothing touches timeouts, retries, pooling or the write path at runtime. Spec change request: CC-002 (Node 25). Needs a decision: CC-022 (receipt has no party names). Assumptions and decisions to confirm: CC-015 (Q3 `received` excludes top-ups), CC-017 (T2 documents `UPSTREAM_UNAVAILABLE`), CC-021 (`[0-9]` instead of `\d` in the brief's regex).
+4. **Open questions:** CC-022. Option (a) adds `from_name` and `to_name` to `Transaction` now, before Phase B generates types. Option (b) leaves the lookup to Phase C.
+5. **Differs from the brief:** Node 25 instead of 24 LTS (CC-002). Specs moved into `frontend/` and work committed on `main` (CC-003). Two extra error codes (CC-004). Tests committed with their step rather than all in step 10 (CC-020). `[0-9]` in place of `\d` (CC-021). `httpx2` used for the test client (CC-018). A root `.gitignore` was added in step 1. The review fixes are in an extra commit, `phase-a/review`.
+6. **Next phase needs:** approval of this checkpoint, a decision on CC-002 and CC-022, and confirmation of CC-015 and CC-017. The Phase B plan is written after approval.
+
+Deferred minor findings from the review, left for later unless you want them now:
+- 404, 405 and unhandled 500 bodies from the stub do not use the envelope. The UI classifies them as `unknown`, so this is safe.
+- `MonthSummary.time_zone` is optional in the schema because it has a default.
+- The idempotency rule does not define "same payload" (validated values or raw bytes).
+- `format: uuid4` is not a standard JSON Schema format.
+- Operation IDs are FastAPI's defaults.
