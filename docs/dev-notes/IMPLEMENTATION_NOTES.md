@@ -4,7 +4,7 @@
 - Phase: A approved and tagged `checkpoint-a`. Phase B planned, not started
 - Last checkpoint: A (2026-09-26, addendum applied)
 - Waiting on the user: approval of the Phase B plan `docs/superpowers/plans/2026-09-26-phase-b-frontend-foundation.md`
-- Open review items: none
+- Open review items: CC-037
 
 ## Entries
 
@@ -276,3 +276,17 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** A browser test runner (rejected: new dependency, and the brief pins jsdom).
 - **Affects:** `frontend/src/test/setup.ts`, test file headers
 - **Needs review:** No
+
+### CC-032 · Decision · Phase B · 2026-09-26
+- **What:** Named spacing keys (`--spacing-xs` to `--spacing-xl`) are mapped as DESIGN.md 6 asks, so `p-md` and `gap-lg` work. Tailwind 4.3 then also resolves `max-w-md`, `w-md`, `size-md` and the like to the spacing value (checked: `max-w-md` became 16px). Containers therefore use named keys `max-w-form` (560px) and `max-w-table` (960px), and a guard test bans the colliding size utilities. `@theme { --color-*: initial; }` removes Tailwind's default palette, so only semantic colours exist (checked: no `--color-red-500` in the built CSS).
+- **Why:** DESIGN.md 6 asked to confirm the `--spacing-*` behaviour against Tailwind 4.3 during setup.
+- **Alternatives:** Spacing under a prefix such as `--spacing-vl-md` (rejected: DESIGN.md names `p-md` and `gap-lg`).
+- **Affects:** `frontend/src/styles/index.css`, `frontend/src/test/guards.test.ts`
+- **Needs review:** No
+
+### CC-037 · Spec change request · Phase B · 2026-09-26
+- **What:** DESIGN.md 3.2 lists light `danger-fg` / `danger-bg` (`#dc2626` on `#fef2f2`) at 4.83:1. Measured, it is 4.41:1, below the 4.5:1 text target. The 4.83 figure is `#dc2626` on white. Dark (6.21) and the other status pairs pass. Proposal: add primitive `red-700` `#b91c1c` and use it for light `danger-fg` only (about 5.9:1 on `danger-bg`, about 6.5:1 on white). `danger-fill` stays `red-600`, so the danger button is unchanged. Update the DESIGN.md 3.1 and 3.2 tables in the same change.
+- **Why:** Danger alert headings, field errors and the Failed badge all put `danger-fg` text on `danger-bg` or surfaces. DESIGN.md 12.10 requires 4.5:1 for text.
+- **Alternatives:** Lighten `danger-bg` (rejected: it is already near white and cannot gain enough). Accept the shortfall (fails DESIGN.md 12.10).
+- **Affects:** `frontend/DESIGN.md` 3.1 and 3.2, `frontend/src/styles/tokens.css`. Until decided, `tokens.css` keeps the DESIGN.md values and `tokens.test.ts` records the pair as a known shortfall with a 4.4 floor.
+- **Needs review:** Yes

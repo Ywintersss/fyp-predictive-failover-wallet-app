@@ -1,0 +1,163 @@
+/*
+ * Violet Ledger tokens. The single source of every token value (DESIGN.md 1).
+ * Components never read these directly: they use the Tailwind utilities mapped in index.css.
+ * Dark mode overrides semantic tokens only (DESIGN.md 2).
+ */
+:root {
+  color-scheme: light;
+
+  /* Primitives (DESIGN.md 3.1) */
+  --vl-gray-0: #ffffff;
+  --vl-gray-25: #fcfcfe;
+  --vl-gray-50: #f4f5f7;
+  --vl-gray-100: #f2f3f5;
+  --vl-gray-200: #e5e7eb;
+  --vl-gray-400: #9aa1ab;
+  --vl-gray-450: #868d98;
+  --vl-gray-500: #6b7280;
+  --vl-gray-600: #5f6670;
+  --vl-gray-800: #262a31;
+  --vl-gray-850: #1a1d23;
+  --vl-gray-900: #121419;
+  --vl-gray-950: #0a0b0f;
+  --vl-gray-990: #03080a;
+  --vl-blue-50: #eff6ff;
+  --vl-blue-700: #1d4ed8;
+  --vl-blue-400: #60a5fa;
+  --vl-blue-950: #0f1d33;
+  --vl-violet-50: #f3ecff;
+  --vl-violet-600: #7624f4;
+  --vl-violet-700: #6519d6;
+  --vl-lime-300: #d4ff33;
+  --vl-lime-400: #c8ff00;
+  --vl-lime-500: #b4e600;
+  --vl-lime-950: #1c2308;
+  --vl-green-50: #ecfdf3;
+  --vl-green-700: #15803d;
+  --vl-emerald-400: #34d399;
+  --vl-emerald-950: #0d2a20;
+  --vl-amber-50: #fffbeb;
+  --vl-amber-700: #b45309;
+  --vl-orange-400: #fb923c;
+  --vl-orange-950: #2d1a0c;
+  --vl-red-50: #fef2f2;
+  --vl-red-600: #dc2626;
+  --vl-red-400: #f87171;
+  --vl-red-950: #2d1414;
+
+  /* Semantic, light (DESIGN.md 3.2) */
+  --vl-bg-canvas: var(--vl-gray-25);
+  --vl-bg-surface: var(--vl-gray-0);
+  --vl-bg-muted: var(--vl-gray-50);
+  --vl-fg: var(--vl-gray-990);
+  --vl-fg-muted: var(--vl-gray-600);
+  --vl-border: var(--vl-gray-200);
+  --vl-border-input: var(--vl-gray-450);
+  --vl-accent: var(--vl-violet-600);
+  --vl-on-accent: var(--vl-gray-0);
+  --vl-accent-hover: var(--vl-violet-700);
+  --vl-accent-pressed: var(--vl-violet-700);
+  --vl-accent-text: var(--vl-violet-600);
+  --vl-focus-ring: var(--vl-violet-600);
+  --vl-accent-subtle: var(--vl-violet-50);
+  --vl-success-fg: var(--vl-green-700);
+  --vl-success-bg: var(--vl-green-50);
+  --vl-warning-fg: var(--vl-amber-700);
+  --vl-warning-bg: var(--vl-amber-50);
+  --vl-danger-fg: var(--vl-red-600);
+  --vl-danger-bg: var(--vl-red-50);
+  --vl-danger-fill: var(--vl-red-600);
+  --vl-on-danger: var(--vl-gray-0);
+  --vl-info-fg: var(--vl-blue-700);
+  --vl-info-bg: var(--vl-blue-50);
+
+  /* Fonts (DESIGN.md 5.1) */
+  --vl-font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --vl-font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  /* Type scale (DESIGN.md 5.2) */
+  --vl-text-metric-lg-size: 32px;
+  --vl-text-metric-lg-line-height: 38px;
+  --vl-text-metric-lg-weight: 700;
+  --vl-text-metric-lg-tracking: -0.02em;
+  --vl-text-metric-md-size: 24px;
+  --vl-text-metric-md-line-height: 28px;
+  --vl-text-metric-md-weight: 700;
+  --vl-text-metric-md-tracking: -0.015em;
+  --vl-text-headline-md-size: 30px;
+  --vl-text-headline-md-line-height: 36px;
+  --vl-text-headline-md-weight: 500;
+  --vl-text-headline-sm-size: 22px;
+  --vl-text-headline-sm-line-height: 28px;
+  --vl-text-headline-sm-weight: 500;
+  --vl-text-body-lg-size: 18px;
+  --vl-text-body-lg-line-height: 28px;
+  --vl-text-body-lg-weight: 450;
+  --vl-text-body-md-size: 16px;
+  --vl-text-body-md-line-height: 24px;
+  --vl-text-body-md-weight: 450;
+  --vl-text-body-sm-size: 14px;
+  --vl-text-body-sm-line-height: 20px;
+  --vl-text-body-sm-weight: 450;
+  --vl-text-label-lg-size: 16px;
+  --vl-text-label-lg-line-height: 24px;
+  --vl-text-label-lg-weight: 500;
+  --vl-text-label-md-size: 14px;
+  --vl-text-label-md-line-height: 20px;
+  --vl-text-label-md-weight: 500;
+  --vl-text-label-sm-size: 12px;
+  --vl-text-label-sm-line-height: 16px;
+  --vl-text-label-sm-weight: 500;
+  --vl-text-label-sm-tracking: 0.02em;
+  --vl-text-mono-sm-size: 13px;
+  --vl-text-mono-sm-line-height: 20px;
+  --vl-text-mono-sm-weight: 400;
+
+  /* Spacing, radius, sizing (DESIGN.md 6) */
+  --vl-space-xs: 6px;
+  --vl-space-sm: 12px;
+  --vl-space-md: 16px;
+  --vl-space-lg: 32px;
+  --vl-space-xl: 48px;
+  --vl-radius-none: 0;
+  --vl-radius-sm: 4px;
+  --vl-radius-md: 6px;
+  --vl-radius-lg: 8px;
+  --vl-radius-xl: 12px;
+  --vl-radius-full: 9999px;
+  --vl-control-h-md: 44px;
+  --vl-control-h-sm: 36px;
+  --vl-control-px: 12px;
+  --vl-container-form: 560px;
+  --vl-container-table: 960px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Semantic, dark (DESIGN.md 3.2). Primitives are never redefined here. */
+  --vl-bg-canvas: var(--vl-gray-950);
+  --vl-bg-surface: var(--vl-gray-900);
+  --vl-bg-muted: var(--vl-gray-850);
+  --vl-fg: var(--vl-gray-100);
+  --vl-fg-muted: var(--vl-gray-400);
+  --vl-border: var(--vl-gray-800);
+  --vl-border-input: var(--vl-gray-500);
+  --vl-accent: var(--vl-lime-400);
+  --vl-on-accent: var(--vl-gray-950);
+  --vl-accent-hover: var(--vl-lime-300);
+  --vl-accent-pressed: var(--vl-lime-500);
+  --vl-accent-text: var(--vl-lime-400);
+  --vl-focus-ring: var(--vl-lime-400);
+  --vl-accent-subtle: var(--vl-lime-950);
+  --vl-success-fg: var(--vl-emerald-400);
+  --vl-success-bg: var(--vl-emerald-950);
+  --vl-warning-fg: var(--vl-orange-400);
+  --vl-warning-bg: var(--vl-orange-950);
+  --vl-danger-fg: var(--vl-red-400);
+  --vl-danger-bg: var(--vl-red-950);
+  --vl-danger-fill: var(--vl-red-400);
+  --vl-on-danger: var(--vl-gray-950);
+  --vl-info-fg: var(--vl-blue-400);
+  --vl-info-bg: var(--vl-blue-950);
+}
