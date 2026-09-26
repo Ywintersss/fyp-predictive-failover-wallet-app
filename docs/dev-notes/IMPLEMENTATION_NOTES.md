@@ -209,3 +209,10 @@ Deferred minor findings from the review, left for later unless you want them now
 - **Alternatives:** nvm-windows (not chosen by the user).
 - **Affects:** `.nvmrc`, `CLAUDE.md`, local shell profiles. Shells opened before the install need a restart to see `fnm` on PATH.
 - **Needs review:** No
+
+### CC-024 · Decision · Phase A · 2026-09-26
+- **What:** Supersedes CC-022 with option (a), chosen by the user. `Transaction` (T3 and Q4) gains `from_name` (string or null, null for a top-up) and `to_name` (required string). Names come from a join to the accounts at query time and are not stored on the transaction row.
+- **Why:** The receipt (SCREENS.md 4.5) shows from and to. Adding the names before Phase B generates types avoids extra Q2 calls in Phase C.
+- **Alternatives:** Look names up with Q2 in Phase C (option b, not chosen).
+- **Affects:** `contract/wallet_contract/models/transactions.py`, `openapi.json`, README rule for the real services
+- **Needs review:** No

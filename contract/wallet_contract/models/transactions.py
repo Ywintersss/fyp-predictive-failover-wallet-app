@@ -74,12 +74,17 @@ class TransactionKind(StrEnum):
 
 
 class Transaction(BaseModel):
-    """T3 response (primary) and Q4 response (replica). Covers transfers and top-ups (CC-008)."""
+    """T3 response (primary) and Q4 response (replica). Covers transfers and top-ups (CC-008).
+
+    Names are joined from the accounts at query time, not stored on the row (CC-024).
+    """
 
     id: UUID
     kind: TransactionKind
     from_account_id: UUID | None = Field(description="Null for a top-up.")
+    from_name: str | None = Field(description="Sender's owner name, joined at query time. Null for a top-up.")
     to_account_id: UUID
+    to_name: str = Field(description="Receiver's owner name, joined at query time.")
     amount: MoneyOut
     reference: str | None
     created_at: AwareDatetime

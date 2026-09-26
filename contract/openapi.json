@@ -735,7 +735,7 @@
         "type": "object"
       },
       "Transaction": {
-        "description": "T3 response (primary) and Q4 response (replica). Covers transfers and top-ups (CC-008).",
+        "description": "T3 response (primary) and Q4 response (replica). Covers transfers and top-ups (CC-008).\n\nNames are joined from the accounts at query time, not stored on the row (CC-024).",
         "properties": {
           "amount": {
             "examples": [
@@ -763,6 +763,18 @@
             "description": "Null for a top-up.",
             "title": "From Account Id"
           },
+          "from_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sender's owner name, joined at query time. Null for a top-up.",
+            "title": "From Name"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -786,13 +798,20 @@
             "format": "uuid",
             "title": "To Account Id",
             "type": "string"
+          },
+          "to_name": {
+            "description": "Receiver's owner name, joined at query time.",
+            "title": "To Name",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "kind",
           "from_account_id",
+          "from_name",
           "to_account_id",
+          "to_name",
           "amount",
           "reference",
           "created_at"

@@ -168,3 +168,31 @@ def test_month_summary_rejects_non_ascii_digits() -> None:
     base = {"account_id": _uuid(), "money_in": "0.0000", "money_out": "0.0000"}
     with pytest.raises(ValidationError):
         MonthSummary.model_validate({**base, "month": "\uff12\uff10\uff12\uff16-09"})
+
+
+def _transaction(**overrides: object) -> dict[str, object]:
+    return {
+        "id": _uuid(),
+        "kind": "transfer",
+        "from_account_id": _uuid(),
+        "from_name": "Aina",
+        "to_account_id": _uuid(),
+        "to_name": "Ben",
+        "amount": "250.0000",
+        "reference": None,
+        "created_at": NOW.isoformat(),
+        **overrides,
+    }
+
+
+def test_transaction_carries_party_names_cc_024() -> None:
+    from wallet_contract.models.transactions import Transaction
+
+    transfer = Transaction.model_validate(_transaction())
+    assert (transfer.from_name, transfer.to_name) == ("Aina", "Ben")
+    topup = Transaction.model_validate(_transaction(kind="topup", from_account_id=None, from_name=None))
+    assert topup.from_name is None
+    with pytest.raises(ValidationError):
+        Transaction.model_validate(_transaction(to_name=None))
+    schema = Transaction.model_json_schema()
+    assert {"from_name", "to_name"} <= set(schema["required"])
