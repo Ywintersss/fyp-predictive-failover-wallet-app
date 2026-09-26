@@ -297,3 +297,10 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** Set the theme in React (rejected: DESIGN.md 13.8, white flash).
 - **Affects:** `frontend/index.html`, `frontend/src/lib/theme.ts`
 - **Needs review:** No
+
+### CC-035 · Decision · Phase B · 2026-09-26
+- **What:** The 5s timeout is added by an openapi-fetch middleware on the single client, so no call can skip it. `classify()` implements SCREENS.md 2.2 for write requests: a status and code must both match a row, otherwise the result is `unknown`. A 200 or 201 counts as `sent` only when a JSON object came back. A thrown `SyntaxError` (unreadable body) is `unknown` with kind `unparseable`. `runRequest()` records the debug fields of SCREENS.md 2.3. The T3 "Check status" mapping (`not_sent` on 404) and the read-side connection-lost rule are Phase C.
+- **Why:** Brief step 8 and SCREENS.md 2.2. A middleware makes rule 3 impossible to forget at a call site.
+- **Alternatives:** Pass `signal` at every call site (rejected: easy to miss one).
+- **Affects:** `frontend/src/lib/api.ts`
+- **Needs review:** No
