@@ -77,3 +77,17 @@
 - **Alternatives:** An npm validator such as Redocly CLI (rejected: adds Node to the Python contract package).
 - **Affects:** `contract/pyproject.toml`
 - **Needs review:** No (approved by the user in chat)
+
+### CC-011 · Dependency added · Phase A · 2026-09-26
+- **What:** `contract/` dependencies: `fastapi==0.141.1`, `pydantic==2.13.5` (runtime); `pytest==9.1.1`, `httpx==0.28.1` (FastAPI TestClient), `openapi-spec-validator==0.9.0` (dev); `hatchling==1.32.4` (build backend). Supersedes the "version recorded later" part of CC-010.
+- **Why:** Brief Section 5.3 fixes fastapi and pydantic. pytest is required by step 10. httpx is required by `fastapi.testclient`. hatchling builds the flat `wallet_contract/` layout without a `src/` folder.
+- **Alternatives:** `uv_build` backend (rejected: expects `src/` layout by default).
+- **Affects:** `contract/pyproject.toml`, `contract/uv.lock`
+- **Needs review:** No
+
+### CC-012 · Decision · Phase A · 2026-09-26
+- **What:** Root `.gitattributes` forces LF for all text files.
+- **Why:** git on this machine converts to CRLF, which would make `openapi.json` and `schema.d.ts` show diffs after regeneration.
+- **Alternatives:** Per-machine `core.autocrlf` setting (rejected: not versioned).
+- **Affects:** Whole repository
+- **Needs review:** No
