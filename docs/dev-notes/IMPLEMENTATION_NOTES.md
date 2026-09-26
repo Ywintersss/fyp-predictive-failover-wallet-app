@@ -223,3 +223,10 @@ Deferred minor findings from the review, left for later unless you want them now
 - **Alternatives:** Keep Sent and Received with top-ups under All (CC-015, replaced).
 - **Affects:** `frontend/SCREENS.md` 4.1, 4.4 and Section 5; `DirectionFilter`; `MonthSummary`; Q3 description; `openapi.json`; Phase C activity tabs
 - **Needs review:** No (approved)
+
+### CC-026 · Decision · Phase A · 2026-09-26
+- **What:** Supersedes CC-017, which the user rejected. T2 does not call the Account Service. Existence is checked inside the top-up transaction (`UPDATE ... RETURNING`; zero rows means 404 `ACCOUNT_NOT_FOUND`). T2 no longer documents 503 `UPSTREAM_UNAVAILABLE`. The rule is in the T2 description and in `contract/README.md`. The README also gains rules for the joined names (CC-024) and the in and out filters (CC-025).
+- **Why:** A top-up touches one account, so a separate existence call adds a network hop and a failure mode for nothing.
+- **Alternatives:** Keep T1 and T2 symmetric (CC-017, rejected).
+- **Affects:** `contract/wallet_contract/app.py`, `contract/README.md`, `openapi.json`. Phase C: `UPSTREAM_UNAVAILABLE` copy applies to `/send` only.
+- **Needs review:** No

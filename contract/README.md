@@ -27,14 +27,17 @@ Commit `openapi.json` with the model change that caused it. Running the export o
 These are settled. The real services must follow them.
 
 1. A transfer is one database transaction on the primary: deduct, credit and record together. The Account Service call before it is a read-only existence check.
-2. Rejected attempts write nothing. Every `transactions` row is a committed money movement. There are no `pending` or `failed` statuses. Top-ups are rows too, so T3 finds both.
-3. Transfer, top-up and account IDs are client-generated UUIDv4 values. A repeated request with the same ID and the same payload returns 200 and the original result. With a different payload it returns 409 `IDEMPOTENCY_CONFLICT`.
-4. There are no automatic retries anywhere on the write path. Timeouts: UI requests 5s, service to service 2s, database connect 2s, `statement_timeout` 3s.
-5. N1 runs after the response. The Transaction Service commits, returns 201, and then calls `POST /internal/notifications` through FastAPI `BackgroundTasks` with a 2s timeout and no retry. A failure is logged and counted in `notifications_dropped_total`. It never changes the transfer result. A notification lost between commit and call is an accepted limitation, stated in the methodology.
-6. Query endpoints read from the replica only. T3 reads from the primary.
-7. L1 (`/api/loadgen/status`) never touches a database.
-8. `/healthz` never touches a database. Connection pool pre-ping is allowed and is stated in the methodology.
-9. All timestamps are `TIMESTAMPTZ`. Monthly summaries (Q5) use `Asia/Kuala_Lumpur` month boundaries.
-10. S1 is served by each service at its own exact path, `GET /api/status/{service}`, and Ingress routes each one by exact match (G9). A down database returns 200 with `db_reachable: false`.
-11. Q6 stops at 10,000 rows and, when it does, ends the file with the line `# truncated at 10000 rows` (G6).
-12. N3 marks read every notification for the account created at or before `up_to_id`. An unknown `up_to_id` returns 422.
+2. A top-up does not call the Account Service. It is one database transaction on the primary, and the account's existence is checked inside it: `UPDATE accounts ... RETURNING` touching zero rows means 404 `ACCOUNT_NOT_FOUND`. T2 therefore never returns `UPSTREAM_UNAVAILABLE`.
+3. Rejected attempts write nothing. Every `transactions` row is a committed money movement. There are no `pending` or `failed` statuses. Top-ups are rows too, so T3 finds both.
+4. Transfer, top-up and account IDs are client-generated UUIDv4 values. A repeated request with the same ID and the same payload returns 200 and the original result. With a different payload it returns 409 `IDEMPOTENCY_CONFLICT`.
+5. There are no automatic retries anywhere on the write path. Timeouts: UI requests 5s, service to service 2s, database connect 2s, `statement_timeout` 3s.
+6. N1 runs after the response. The Transaction Service commits, returns 201, and then calls `POST /internal/notifications` through FastAPI `BackgroundTasks` with a 2s timeout and no retry. A failure is logged and counted in `notifications_dropped_total`. It never changes the transfer result. A notification lost between commit and call is an accepted limitation, stated in the methodology.
+7. Query endpoints read from the replica only. T3 reads from the primary.
+8. L1 (`/api/loadgen/status`) never touches a database.
+9. `/healthz` never touches a database. Connection pool pre-ping is allowed and is stated in the methodology.
+10. All timestamps are `TIMESTAMPTZ`. Monthly summaries (Q5) use `Asia/Kuala_Lumpur` month boundaries.
+11. S1 is served by each service at its own exact path, `GET /api/status/{service}`, and Ingress routes each one by exact match (G9). A down database returns 200 with `db_reachable: false`.
+12. Q6 stops at 10,000 rows and, when it does, ends the file with the line `# truncated at 10000 rows` (G6).
+13. N3 marks read every notification for the account created at or before `up_to_id`. An unknown `up_to_id` returns 422.
+14. T3 and Q4 return `from_name` and `to_name` by joining the accounts at query time. Names are not stored on the transaction row. `from_name` is null for a top-up.
+15. Q3 `direction=in` returns received transfers and top-ups, and `direction=out` returns sent transfers. Q5 `money_in` includes top-ups (G10).

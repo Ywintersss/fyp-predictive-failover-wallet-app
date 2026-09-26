@@ -158,3 +158,12 @@ def test_q3_direction_filter_documents_in_and_out(openapi_spec: dict[str, Any]) 
     op = openapi_spec["paths"]["/api/query/accounts/{account_id}/transactions"]["get"]
     assert openapi_spec["components"]["schemas"]["DirectionFilter"]["enum"] == ["in", "out"]
     assert "'in' includes top-ups" in op["description"]
+
+
+def test_only_transfers_document_upstream_unavailable_cc_026(openapi_spec: dict[str, Any]) -> None:
+    def codes_503(path: str) -> str:
+        return openapi_spec["paths"][path]["post"]["responses"]["503"]["description"]
+
+    assert "UPSTREAM_UNAVAILABLE" in codes_503("/api/transfers")
+    assert "UPSTREAM_UNAVAILABLE" not in codes_503("/api/topups")
+    assert "DB_UNAVAILABLE" in codes_503("/api/topups")

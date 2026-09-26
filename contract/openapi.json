@@ -1966,7 +1966,7 @@
     },
     "/api/topups": {
       "post": {
-        "description": "T2. Add money to one account, at most 10000.00 per top-up. Client-generated UUIDv4. A repeated request with the same id and the same payload returns 200 and the original result, and writes nothing. A repeated request with the same id and a different payload returns 409 IDEMPOTENCY_CONFLICT.",
+        "description": "T2. Add money to one account, at most 10000.00 per top-up. One transaction on the primary; the account's existence is checked inside it, so no Account Service call is made. Client-generated UUIDv4. A repeated request with the same id and the same payload returns 200 and the original result, and writes nothing. A repeated request with the same id and a different payload returns 409 IDEMPOTENCY_CONFLICT.",
         "operationId": "create_topup_api_topups_post",
         "requestBody": {
           "content": {
@@ -2047,7 +2047,7 @@
                 }
               }
             },
-            "description": "Error envelope. Codes: DB_UNAVAILABLE, UPSTREAM_UNAVAILABLE"
+            "description": "Error envelope. Codes: DB_UNAVAILABLE"
           }
         },
         "summary": "Create Topup",

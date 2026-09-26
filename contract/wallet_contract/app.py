@@ -126,15 +126,19 @@ async def create_transfer(body: TransferCreate) -> JSONResponse:
     "/topups",
     status_code=201,
     response_model=TopUp,
-    description="T2. Add money to one account, at most 10000.00 per top-up. " + IDEMPOTENCY_RULE,
+    description=(
+        "T2. Add money to one account, at most 10000.00 per top-up. One transaction on the primary; "
+        "the account's existence is checked inside it, so no Account Service call is made. " + IDEMPOTENCY_RULE
+    ),
     responses={
         **_repeat(TopUp, "top-up"),
         **error_responses(
             {
+                # No Account Service call: existence is checked inside the top-up transaction (CC-026).
                 404: [E.ACCOUNT_NOT_FOUND],
                 409: [E.IDEMPOTENCY_CONFLICT],
                 422: [E.VALIDATION_ERROR],
-                503: [E.DB_UNAVAILABLE, E.UPSTREAM_UNAVAILABLE],
+                503: [E.DB_UNAVAILABLE],
             }
         ),
     },
