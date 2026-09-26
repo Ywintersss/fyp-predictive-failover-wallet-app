@@ -290,3 +290,10 @@ Acceptance rerun: `uv run pytest` 103 passed. Export twice, no diff on `openapi.
 - **Alternatives:** Lighten `danger-bg` (rejected: it is already near white and cannot gain enough). Accept the shortfall (fails DESIGN.md 12.10).
 - **Affects:** `frontend/DESIGN.md` 3.1 and 3.2, `frontend/src/styles/tokens.css`. Until decided, `tokens.css` keeps the DESIGN.md values and `tokens.test.ts` records the pair as a known shortfall with a 4.4 floor.
 - **Needs review:** Yes
+
+### CC-033 · Decision · Phase B · 2026-09-26
+- **What:** The theme script in `index.html` is plain JavaScript, the one exception to "TypeScript only". `src/lib/theme.test.ts` executes the exact script text and checks that it agrees with `theme.ts` for every stored value, for a missing value and for storage that throws.
+- **Why:** DESIGN.md 11.4 requires the theme to be set before first paint. The bundle loads too late, and an inline script cannot be TypeScript.
+- **Alternatives:** Set the theme in React (rejected: DESIGN.md 13.8, white flash).
+- **Affects:** `frontend/index.html`, `frontend/src/lib/theme.ts`
+- **Needs review:** No
