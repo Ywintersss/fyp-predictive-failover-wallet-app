@@ -91,3 +91,10 @@
 - **Alternatives:** Per-machine `core.autocrlf` setting (rejected: not versioned).
 - **Affects:** Whole repository
 - **Needs review:** No
+
+### CC-013 · Decision · Phase A · 2026-09-26
+- **What:** `MoneyOut` accepts only a `Decimal` or a decimal string with up to 4 places. It rejects ints, floats, bools, NaN, negatives (including `-0`) and Decimals with more than 4 places instead of rounding them.
+- **Why:** Silent rounding would hide a bug in a real service. The string path lets `MoneyOut` also type the internal N1 payload, where amounts arrive as `"250.0000"`.
+- **Alternatives:** Quantize and accept anything (rejected: hides precision loss).
+- **Affects:** `contract/wallet_contract/money.py`
+- **Needs review:** No
