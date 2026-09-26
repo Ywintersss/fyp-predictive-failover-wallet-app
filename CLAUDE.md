@@ -1,0 +1,21 @@
+# Project rules
+
+Prototype wallet for a final year project on proactive database failover. The brief is `docs/CC_KICKOFF.md`. The running log is `docs/dev-notes/IMPLEMENTATION_NOTES.md`.
+
+## Standing rules (copied from `docs/CC_KICKOFF.md` Section 3)
+
+1. **Money is a decimal string everywhere.** Never convert money to a JavaScript `number` or a Python `float`. Frontend comparisons use integer sen with `BigInt`.
+2. **No automatic retries** on any request, in any layer. TanStack Query runs with `retry: false`. No retry wrappers, no retry middleware.
+3. **Fixed timeouts.** UI requests: 5s. Service to service: 2s. Database connect: 2s, `statement_timeout`: 3s.
+4. **API types are generated, never written by hand.** Frontend types come from `contract/openapi.json` through `openapi-typescript`.
+5. **Styling uses semantic tokens only.** No raw hex outside `frontend/src/styles/tokens.css`. No Tailwind `dark:` variants.
+6. **Exact version pins.** No `^` or `~` in `package.json`. Python dependencies pinned with `==`. A new dependency needs a log entry (Section 9) before it is added.
+7. **Spec files are read-only for you.** Changes to `DESIGN.md`, `SCREENS.md` or this brief go through a spec change request.
+8. **Anything that could touch measurement** (timeouts, retries, connection pooling, the workload, the Load Generator, anything on the write path) is logged as a deviation candidate and flagged in the next checkpoint report.
+9. **Prose in docs has no em dashes** and avoids filler. Plain sentences, short paragraphs.
+10. **One commit per numbered step**, with a message that names the phase and step, for example `phase-b/4: add tokens.css and Tailwind mapping`.
+
+## Environment
+
+- Python commands use `python`, not `python3`. Python tooling runs through `uv`.
+- Node 25 is accepted in place of Node 24 LTS (see CC-002 in the implementation notes).

@@ -1,0 +1,79 @@
+# Implementation notes
+
+## Current state
+- Phase: A
+- Last checkpoint: none
+- Waiting on the user: review of the design doc `docs/superpowers/specs/2026-09-26-wallet-kickoff-design.md`
+- Open review items: CC-002
+
+## Entries
+
+### CC-001 · Decision · Phase A · 2026-09-26
+- **What:** Toolchain on this machine: Node 25.2.1, npm 11.6.2, Python 3.13.9, uv 0.12.19 (installed with `python -m pip install uv==0.12.19`), git 2.52.0.
+- **Why:** Brief Section 11 step 4. uv was missing and was installed pinned, with the user's approval.
+- **Alternatives:** Installing uv through winget or the standalone installer (not needed; pip install is pinned and reproducible).
+- **Affects:** All phases
+- **Needs review:** No
+
+### CC-002 · Spec change request · Phase A · 2026-09-26
+- **What:** Use Node 25.2.1 instead of Node 24 LTS (at least 24.15). `.nvmrc` will say `25`.
+- **Why:** Node 25 is what this machine has, and the user chose to use it for all phases. Brief Section 5.1 requires 24 LTS.
+- **Alternatives:** Install Node 24 LTS through nvm-windows or fnm (declined by the user).
+- **Affects:** `.nvmrc`, `frontend/package.json` engines, Phase B and C builds. Risk: packages that declare `engines` for 22 or 24 only may warn. Node 25 is not an LTS line.
+- **Needs review:** Yes
+
+### CC-003 · Decision · Phase A · 2026-09-26
+- **What:** Moved `DESIGN.md` and `SCREENS.md` from the repository root into `frontend/`. All work is committed directly on `main`, one commit per step, with no feature branches or worktrees.
+- **Why:** The brief (Sections 2 and 4) expects the specs in `frontend/`. The user chose to work on `main`.
+- **Alternatives:** Leave the specs at the root; work on a phase branch (both declined by the user).
+- **Affects:** `frontend/DESIGN.md`, `frontend/SCREENS.md`, git workflow
+- **Needs review:** No
+
+### CC-004 · Spec gap · Phase A · 2026-09-26
+- **What:** Error code enum gets two codes not listed in SCREENS.md 2.2: `TRANSACTION_NOT_FOUND` (404 from T3 and Q4) and `INTERNAL_ERROR` (500). The RM 10,000 top-up cap and zero amounts return 422 `VALIDATION_ERROR`.
+- **Why:** SCREENS.md 2.2 lists no code for a missing transaction or a server fault. The UI still classifies any unlisted status as `unknown`.
+- **Alternatives:** A generic `NOT_FOUND` code (rejected: T3's 404 drives the `not_sent` state, so it should be explicit).
+- **Affects:** `contract/wallet_contract/errors.py`
+- **Needs review:** No (approved by the user in chat)
+
+### CC-005 · Decision · Phase A · 2026-09-26
+- **What:** `MoneyIn` keeps exactly the regex in the brief, which accepts `"0"`. The T1 and T2 amount fields add a greater-than-zero check that returns `VALIDATION_ERROR`.
+- **Why:** The brief's test list requires `MoneyIn` to accept the regex as written. SCREENS.md 4.2 requires amounts above zero.
+- **Alternatives:** Change the regex to exclude zero (rejected: alters a specified type).
+- **Affects:** `contract/wallet_contract/money.py`, transfer and top-up models
+- **Needs review:** No (approved by the user in chat)
+
+### CC-006 · Decision · Phase A · 2026-09-26
+- **What:** FastAPI's default 422 (`HTTPValidationError`) is replaced by the error envelope, both in the exception handler and in the OpenAPI output.
+- **Why:** The brief requires every write route to document 422 with the envelope. The default schema would leave a second, conflicting 422 shape in the generated types.
+- **Alternatives:** None that meet the brief.
+- **Affects:** `contract/wallet_contract/app.py`, `openapi.json`
+- **Needs review:** No
+
+### CC-007 · Decision · Phase A · 2026-09-26
+- **What:** Cursor-paginated lists (Q1, Q3, N2) respond with `{ items, next_cursor }`, where `next_cursor` is null on the last page. N2 also carries `unread_count` (G3).
+- **Why:** SCREENS.md defines cursors but not the list shape.
+- **Alternatives:** Link headers (rejected: harder to type through openapi-typescript).
+- **Affects:** Query and notification models
+- **Needs review:** No (approved by the user in chat)
+
+### CC-008 · Assumption · Phase A · 2026-09-26
+- **What:** Top-ups are rows in `transactions` with `direction: topup`, so T3 (`GET /api/transactions/{id}`) resolves both transfers and top-ups.
+- **Why:** SCREENS.md 4.3 says top-ups use the same outcome model, whose `checking` state calls T3.
+- **Alternatives:** A separate top-up lookup endpoint (rejected: not in the endpoint list).
+- **Affects:** T3 response model, outcome state machine
+- **Needs review:** No (approved by the user in chat)
+
+### CC-009 · Spec gap · Phase A · 2026-09-26
+- **What:** Top-up failure copy is "Top-up failed. No money moved." The 409 message on `/topup` says "top-up ID" instead of "transfer ID".
+- **Why:** SCREENS.md 2.2 only gives transfer wording.
+- **Alternatives:** Reuse the transfer wording (rejected: wrong noun on the top-up screen).
+- **Affects:** Phase C outcome component
+- **Needs review:** No (approved by the user in chat)
+
+### CC-010 · Dependency added · Phase A · 2026-09-26
+- **What:** `openapi-spec-validator` as a pinned dev dependency of `contract/` (exact version recorded when installed in Phase A step 1).
+- **Why:** Checkpoint A acceptance 3 requires validating the spec as OpenAPI 3.1.
+- **Alternatives:** An npm validator such as Redocly CLI (rejected: adds Node to the Python contract package).
+- **Affects:** `contract/pyproject.toml`
+- **Needs review:** No (approved by the user in chat)
