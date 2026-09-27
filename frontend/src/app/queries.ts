@@ -4,6 +4,7 @@ import type { ApiClient } from "../lib/api";
 import { runRead } from "../lib/reads";
 
 export type Account = components["schemas"]["Account"];
+export type ServiceName = components["schemas"]["ServiceName"];
 
 /** Query keys share a prefix per account, so one invalidation refreshes every read of it. */
 export const queryKeys = {
@@ -18,6 +19,7 @@ export const queryKeys = {
   transaction: (id: string) => ["transaction", id] as const,
   transactionPrimary: (id: string) => ["transaction-primary", id] as const,
   notifications: (accountId: string, cursor: string | null) => ["notifications", accountId, "page", cursor] as const,
+  serviceStatus: (service: ServiceName) => ["status", service] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -94,3 +96,7 @@ export const readNotifications = (api: ApiClient, accountId: string, cursor: str
     api.GET("/api/notifications", { params: { query } }),
   );
 };
+
+/** S1: health and the database role one service sees (G7, G9). */
+export const readServiceStatus = (api: ApiClient, service: ServiceName) =>
+  runRead({ method: "GET", path: `/api/status/${service}` }, () => api.GET("/api/status/{service}", { params: { path: { service } } }));
