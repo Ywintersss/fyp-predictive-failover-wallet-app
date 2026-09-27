@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "../api/schema";
 import type { ApiClient } from "../lib/api";
 import { runRead } from "../lib/reads";
@@ -13,6 +14,7 @@ export const queryKeys = {
   balance: (accountId: string) => ["balance", accountId] as const,
   history: (accountId: string, filter: "all" | "in" | "out", cursor: string | null, limit: number) => ["history", accountId, filter, cursor, limit] as const,
   summary: (accountId: string, month: string) => ["summary", accountId, month] as const,
+  recipients: (accountId: string) => ["recipients", accountId] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -54,3 +56,17 @@ export const readSummary = (api: ApiClient, accountId: string, month: string) =>
   runRead({ method: "GET", path: `/api/query/accounts/${accountId}/summary?month=${month}` }, () =>
     api.GET("/api/query/accounts/{account_id}/summary", { params: { path: { account_id: accountId }, query: { month } } }),
   );
+
+/** Q7: the 5 most recent recipients, as chips on /send. */
+export const readRecipients = (api: ApiClient, accountId: string) =>
+  runRead({ method: "GET", path: `/api/query/accounts/${accountId}/recipients?limit=5` }, () =>
+    api.GET("/api/query/accounts/{account_id}/recipients", { params: { path: { account_id: accountId }, query: { limit: 5 } } }),
+  );
+
+/**
+ * After a write: every read of this account is stale. While frozen the queries are disabled,
+ * so invalidating only marks them; they fetch once when the run ends (SCREENS.md 1.6).
+ */
+export const invalidateAccountReads = async (queryClient: QueryClient, accountId: string): Promise<void> => {
+  await Promise.all(["balance", "history", "summary", "recipients", "notifications"].map((prefix) => queryClient.invalidateQueries({ queryKey: [prefix, accountId] })));
+};

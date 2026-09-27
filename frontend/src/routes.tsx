@@ -4,6 +4,7 @@ import { RequireAccount } from "./app/RequireAccount";
 import { RouteError } from "./app/RouteError";
 import { Shell } from "./app/Shell";
 import { HomePage } from "./pages/HomePage";
+import { SendPage } from "./pages/SendPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenAccountPage } from "./pages/OpenAccountPage";
 
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { index: true, element: <RequireAccount><HomePage /></RequireAccount> },
+          { path: "send", element: <RequireAccount><SendPage /></RequireAccount> },
           { path: "accounts/new", element: <OpenAccountPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
