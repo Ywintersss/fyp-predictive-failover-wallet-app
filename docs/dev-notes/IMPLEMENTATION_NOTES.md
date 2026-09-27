@@ -4,7 +4,7 @@
 - Phase: C in progress
 - Last checkpoint: B (2026-09-26), approved and tagged `checkpoint-b`
 - Waiting on the user: nothing
-- Open review items: CC-045
+- Open review items: CC-045, CC-049
 
 ## Entries
 

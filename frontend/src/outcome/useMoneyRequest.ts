@@ -17,6 +17,8 @@ export type MoneyRequestConfig<D, T, S> = {
   fromTransaction: (draft: D, transaction: Transaction) => S;
   describe: (draft: D) => AttemptDetails;
   onSent: (sent: S) => void;
+  /** Read once on mount: the ID of a Not sent attempt this form resends (CC-049). */
+  carriedId?: string | null;
 };
 
 /** Debug fields for the one case with no request record: submit itself threw (a bug). */
@@ -42,7 +44,7 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
   const [state, dispatch] = useReducer(
     (current: OutcomeState<D, S>, event: OutcomeEvent<D, S>) => outcomeReducer(current, event),
     undefined,
-    () => initialOutcome<D, S>(),
+    () => initialOutcome<D, S>(config.carriedId ?? null),
   );
   // Blocks a second request while one is in flight (double click, Enter plus click).
   const inFlight = useRef(false);

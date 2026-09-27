@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { useNavigate } from "react-router";
 import { Button } from "../components/actions/Button";
 import { IdText } from "../components/data/IdText";
 import { StatusBadge } from "../components/data/StatusBadge";
@@ -11,6 +12,7 @@ import { NOT_SENT_MESSAGE, STILL_UNREACHABLE } from "../outcome/messages";
 import { removeAttempt, upsertAttempt, useSessionAttempts, type SessionAttempt } from "../outcome/sessionAttempts";
 import { useApi } from "./ApiContext";
 import { invalidateAccountReads } from "./queries";
+import type { ResendState } from "./resend";
 import { useFreezeReason } from "./runStatus";
 
 const describe = (attempt: SessionAttempt): string =>
@@ -28,6 +30,7 @@ export const SessionAttempts = ({ accountId }: { accountId: string }) => {
   const attempts = useSessionAttempts(accountId);
   const headingId = useId();
   const [checking, setChecking] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   if (attempts.length === 0) return null;
 
@@ -84,6 +87,21 @@ export const SessionAttempts = ({ accountId }: { accountId: string }) => {
                   onClick={() => void check(attempt)}
                 >
                   Check status
+                </Button>
+              </div>
+            ) : null}
+            {attempt.state === "not_sent" ? (
+              <div>
+                {/* Reopens the form with this attempt's ID carried, so a late first commit cannot pay twice (CC-049). */}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const state: ResendState = { resendId: attempt.id };
+                    void navigate(attempt.kind === "topup" ? "/topup" : "/send", { state });
+                  }}
+                >
+                  {attempt.kind === "topup" ? "Top up again" : "Send again"}
                 </Button>
               </div>
             ) : null}

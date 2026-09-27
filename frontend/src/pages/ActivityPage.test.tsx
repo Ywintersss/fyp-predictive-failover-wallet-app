@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { http } from "msw";
 import { expect, test } from "vitest";
 import { FIXTURE_IDS } from "../mocks/fixtures";
 import { readAttempts, upsertAttempt, type SessionAttempt } from "../outcome/sessionAttempts";
@@ -112,4 +113,65 @@ test("during a run nothing but L1 is requested, and search and Check status are 
   expect(screen.getByRole("button", { name: "Open receipt" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Check status" })).toBeDisabled();
   expect(requests.every((entry) => entry === "GET /api/loadgen/status")).toBe(true);
+});
+
+test("Send again on a Not sent session entry reopens /send prefilled and reuses the same ID (review #2)", async () => {
+  const ids: string[] = [];
+  const recordIds = http.post("*/api/transfers", async ({ request }) => {
+    const body: unknown = await request.clone().json();
+    if (typeof body === "object" && body !== null && "id" in body) ids.push(String(body.id));
+    return undefined;
+  });
+  const { router, setScenario } = renderApp({ path: "/send", overrides: [recordIds] });
+  const picker = await screen.findByLabelText("Choose an account");
+  await within(picker).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.change(picker, { target: { value: FIXTURE_IDS.daniel } });
+  await screen.findByText("Balance RM 1,250.00");
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "250" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  const dialog = await screen.findByRole("dialog", { name: "Review transfer" });
+  setScenario("timeout");
+  fireEvent.click(within(dialog).getByRole("button", { name: /^Send RM.250\.00$/ }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+
+  // The person leaves the form and resolves the attempt from the session list instead.
+  setScenario("normal");
+  await router.navigate("/activity");
+  const section = await screen.findByRole("region", { name: "This session" });
+  await waitFor(() => expect(within(section).getByRole("button", { name: "Check status" })).toBeEnabled());
+  fireEvent.click(within(section).getByRole("button", { name: "Check status" }));
+  fireEvent.click(await within(section).findByRole("button", { name: "Send again" }));
+
+  await waitFor(() => expect(router.state.location.pathname).toBe("/send"));
+  expect(await screen.findByText(/Sending to Daniel Tan/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Amount")).toHaveValue("250.00");
+  await screen.findByText("Balance RM 1,250.00");
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Review transfer" })).getByRole("button", { name: /^Send RM.250\.00$/ }));
+  expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
+});
+
+test("Top up again on a Not sent top-up reopens /topup prefilled and reuses its ID (review #2)", async () => {
+  const TOPUP_ID = "8a2b3c4d-5e6f-4a70-9b81-c2d3e4f50617";
+  const ids: string[] = [];
+  const recordIds = http.post("*/api/topups", async ({ request }) => {
+    const body: unknown = await request.clone().json();
+    if (typeof body === "object" && body !== null && "id" in body) ids.push(String(body.id));
+    return undefined;
+  });
+  upsertAttempt(FIXTURE_IDS.aisyah, { ...attempt(TOPUP_ID, "not_sent"), kind: "topup", amount: "500.00", counterpartyName: null, counterpartyId: null });
+  const { router } = renderApp({ path: "/activity", overrides: [recordIds] });
+  const section = await screen.findByRole("region", { name: "This session" });
+  fireEvent.click(within(section).getByRole("button", { name: "Top up again" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/topup"));
+  expect(await screen.findByLabelText("Amount")).toHaveValue("500.00");
+  await screen.findByText("Balance RM 1,250.00");
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Review top-up" })).getByRole("button", { name: /^Add RM.500\.00$/ }));
+  expect(await screen.findByText("Top-up added")).toBeInTheDocument();
+  expect(ids).toEqual([TOPUP_ID]);
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
 });

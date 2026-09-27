@@ -34,7 +34,8 @@ export type OutcomeEvent<D, S> =
   | { type: "edit" }
   | { type: "reset" };
 
-export const initialOutcome = <D, S>(): OutcomeState<D, S> => ({ status: "editing", carriedId: null });
+/** carriedId: a Not sent attempt reopened from the session list keeps its ID (CC-049). */
+export const initialOutcome = <D, S>(carriedId: string | null = null): OutcomeState<D, S> => ({ status: "editing", carriedId });
 
 /** Pure. An event that does not apply to the current state returns the same state object. */
 export const outcomeReducer = <D, S>(state: OutcomeState<D, S>, event: OutcomeEvent<D, S>): OutcomeState<D, S> => {

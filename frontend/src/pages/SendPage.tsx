@@ -8,6 +8,7 @@ import { newBalanceAfter, useBalanceStore, useDisplayedBalance } from "../app/ba
 import { invalidateAccountReads } from "../app/queries";
 import type { ReceiptLinkState } from "../app/receiptState";
 import { RecipientField, type Recipient } from "../app/RecipientField";
+import { useResendAttempt } from "../app/resend";
 import { useFreezeReason } from "../app/runStatus";
 import { Button, buttonClasses } from "../components/actions/Button";
 import { DescriptionList } from "../components/data/DescriptionList";
@@ -40,14 +41,19 @@ export const SendPage = () => {
   const { accountId, account } = useRequiredAccount();
   const shown = useDisplayedBalance(accountId);
   const freezeReason = useFreezeReason();
-  const [recipient, setRecipient] = useState<Recipient | null>(null);
-  const [amount, setAmount] = useState("");
-  const [reference, setReference] = useState("");
+  // "Send again" from the session list: prefill and carry that attempt's ID (CC-049).
+  const resend = useResendAttempt(accountId, "transfer");
+  const [recipient, setRecipient] = useState<Recipient | null>(() =>
+    resend?.counterpartyId ? { id: resend.counterpartyId, name: resend.counterpartyName } : null,
+  );
+  const [amount, setAmount] = useState(resend?.amount ?? "");
+  const [reference, setReference] = useState(resend?.reference ?? "");
   const [errors, setErrors] = useState<Errors>({});
 
   const money = useMoneyRequest<TransferDraft, Transfer, TransferSent>({
     kind: "transfer",
     accountId,
+    carriedId: resend?.id ?? null,
     submit: (draft, id) =>
       runRequest({ method: "POST", path: "/api/transfers", transactionId: id, expectedId: id }, () =>
         api.POST("/api/transfers", { body: { id, from_account_id: accountId, to_account_id: draft.recipient.id, amount: draft.amount, reference: draft.reference } }),

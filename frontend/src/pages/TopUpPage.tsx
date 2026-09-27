@@ -7,6 +7,7 @@ import { useApi } from "../app/ApiContext";
 import { newBalanceAfter, useBalanceStore, useDisplayedBalance } from "../app/balances";
 import { invalidateAccountReads } from "../app/queries";
 import type { ReceiptLinkState } from "../app/receiptState";
+import { useResendAttempt } from "../app/resend";
 import { useFreezeReason } from "../app/runStatus";
 import { Button, buttonClasses } from "../components/actions/Button";
 import { DescriptionList } from "../components/data/DescriptionList";
@@ -37,12 +38,15 @@ export const TopUpPage = () => {
   const { accountId, account } = useRequiredAccount();
   const shown = useDisplayedBalance(accountId);
   const freezeReason = useFreezeReason();
-  const [amount, setAmount] = useState("");
+  // "Top up again" from the session list: prefill and carry that attempt's ID (CC-049).
+  const resend = useResendAttempt(accountId, "topup");
+  const [amount, setAmount] = useState(resend?.amount ?? "");
   const [amountError, setAmountError] = useState<string | undefined>();
 
   const money = useMoneyRequest<TopUpDraft, TopUp, TopUpSent>({
     kind: "topup",
     accountId,
+    carriedId: resend?.id ?? null,
     submit: (draft, id) =>
       runRequest({ method: "POST", path: "/api/topups", transactionId: id, expectedId: id }, () =>
         api.POST("/api/topups", { body: { id, account_id: accountId, amount: draft.amount } }),

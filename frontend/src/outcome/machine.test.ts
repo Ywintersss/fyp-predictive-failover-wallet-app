@@ -123,3 +123,9 @@ describe("messages", () => {
     expect(rejectionFor("transfer", "VALIDATION_ERROR").field).toBeNull();
   });
 });
+
+describe("a carried ID from the session list (review #2)", () => {
+  test("a form that starts with a carried ID reviews with it, not a new one", () => {
+    expect(run([review("id-2")], initialOutcome<Draft, Sent>("id-1"))).toMatchObject({ status: "reviewing", id: "id-1", carriedId: "id-1" });
+  });
+});

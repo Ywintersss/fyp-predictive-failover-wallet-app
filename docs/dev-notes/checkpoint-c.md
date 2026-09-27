@@ -55,3 +55,10 @@
 - **Alternatives:** A new ID on every press (rejected: a timeout followed by a second press could open two accounts, which is exactly what G4 prevents).
 - **Affects:** `frontend/src/pages/OpenAccountPage.tsx`
 - **Needs review:** No
+
+### CC-049 · Deviation candidate · Phase C · 2026-09-27
+- **What:** A "Not sent" entry in the "This session" list now has "Send again" (or "Top up again"). It opens `/send` or `/topup` prefilled from the stored attempt and carries that attempt's ID, so the resend reuses it. Before this, the ID was carried only inside the form that got the "Not sent" answer (CC-046), so resolving an attempt from `/activity`, reloading or switching accounts and then sending again used a fresh ID. The form only accepts a matching `not_sent` attempt of the same kind for the active account; anything else starts a fresh form with a console warning.
+- **Why:** Found by the final Phase C review. SCREENS.md 2.1.3 requires that a late commit of the first attempt cannot cause a double payment, which fails when the resend gets a new ID.
+- **Alternatives:** Seed the carried ID automatically when a new transfer matches a Not sent attempt (rejected: a deliberate second payment of the same amount to the same person would be swallowed by the idempotency rule). Only change the list copy (rejected: leaves the double-payment path open).
+- **Affects:** `frontend/src/app/resend.ts`, `frontend/src/app/SessionAttempts.tsx`, `frontend/src/outcome/machine.ts`, `frontend/src/outcome/useMoneyRequest.ts`, `frontend/src/pages/SendPage.tsx`, `frontend/src/pages/TopUpPage.tsx`. It is on the write path: it changes which ID a resend carries, not when or how often a request is sent.
+- **Needs review:** Yes
