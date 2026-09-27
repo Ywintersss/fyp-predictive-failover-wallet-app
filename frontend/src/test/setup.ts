@@ -43,4 +43,37 @@ if (typeof window !== "undefined") {
       setTimeout(() => this.dispatchEvent(new Event("close")), 0);
     };
   }
+
+  // jsdom 30 hides [popover] with display: none but cannot open it: no showPopover, no
+  // popovertarget invokers. This stand-in opens it through an attribute and a style rule.
+  const elementProto = window.HTMLElement.prototype;
+  if (typeof elementProto.showPopover !== "function") {
+    const OPEN = "data-test-popover-open";
+    const style = document.createElement("style");
+    style.textContent = `[popover][${OPEN}] { display: block !important; }`;
+    document.head.appendChild(style);
+    const setOpen = (element: HTMLElement, open: boolean) => {
+      if (element.hasAttribute(OPEN) === open) return;
+      element.toggleAttribute(OPEN, open);
+      const event = Object.assign(new Event("toggle"), { oldState: open ? "closed" : "open", newState: open ? "open" : "closed" });
+      element.dispatchEvent(event);
+    };
+    elementProto.showPopover = function showPopover(this: HTMLElement) {
+      setOpen(this, true);
+    };
+    elementProto.hidePopover = function hidePopover(this: HTMLElement) {
+      setOpen(this, false);
+    };
+    elementProto.togglePopover = function togglePopover(this: HTMLElement, force?: boolean) {
+      const open = force ?? !this.hasAttribute(OPEN);
+      setOpen(this, open);
+      return open;
+    };
+    document.addEventListener("click", (event) => {
+      const invoker = event.target instanceof Element ? event.target.closest("[popovertarget]") : null;
+      const targetId = invoker?.getAttribute("popovertarget");
+      const target = targetId ? document.getElementById(targetId) : null;
+      if (target) target.togglePopover();
+    });
+  }
 }

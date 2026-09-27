@@ -22,3 +22,14 @@ test("a failing query runs exactly once", async () => {
   ).rejects.toThrow("down");
   expect(calls).toBe(1);
 });
+
+test("read hooks see failures and successes with the query meta", async () => {
+  const seen: string[] = [];
+  const client = createQueryClient({
+    onReadError: (_error, meta) => seen.push(`error:${String(meta?.tag)}`),
+    onReadSuccess: (meta) => seen.push(`ok:${String(meta?.tag)}`),
+  });
+  await client.fetchQuery({ queryKey: ["a"], queryFn: async () => 1, meta: { tag: "a" } });
+  await expect(client.fetchQuery({ queryKey: ["b"], queryFn: async () => Promise.reject(new Error("x")), meta: { tag: "b" } })).rejects.toThrow("x");
+  expect(seen).toEqual(["ok:a", "error:b"]);
+});

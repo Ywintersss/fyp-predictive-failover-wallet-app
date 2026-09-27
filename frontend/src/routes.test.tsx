@@ -4,11 +4,11 @@ import { RouterProvider } from "react-router/dom";
 import { expect, test } from "vitest";
 import { ToastProvider } from "./components/feedback/Toast";
 import { routes } from "./routes";
+import { renderApp } from "./test/renderApp";
 
-test("the home route renders the foundation page", () => {
-  const router = createMemoryRouter(routes, { initialEntries: ["/"] });
-  render(<RouterProvider router={router} />);
-  expect(screen.getByRole("heading", { level: 1, name: "Wallet" })).toBeInTheDocument();
+test("the home route renders inside the shell", async () => {
+  renderApp();
+  expect(await screen.findByRole("link", { name: "Wallet" })).toBeInTheDocument();
 });
 
 test("the dev component page is registered in dev builds", async () => {

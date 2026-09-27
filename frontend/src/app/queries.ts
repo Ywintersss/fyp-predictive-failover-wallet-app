@@ -1,0 +1,28 @@
+import type { components } from "../api/schema";
+import type { ApiClient } from "../lib/api";
+import { runRead } from "../lib/reads";
+
+export type Account = components["schemas"]["Account"];
+
+/** Query keys share a prefix per account, so one invalidation refreshes every read of it. */
+export const queryKeys = {
+  accounts: () => ["accounts"] as const,
+  account: (id: string) => ["account", id] as const,
+  unread: (accountId: string) => ["notifications", accountId, "unread"] as const,
+};
+
+/** A2 on the primary: does this account exist? */
+export const readAccount = (api: ApiClient, id: string): Promise<Account> =>
+  runRead({ method: "GET", path: `/api/accounts/${id}` }, () => api.GET("/api/accounts/{account_id}", { params: { path: { account_id: id } } }));
+
+/** Q1: the first 50 accounts, for the picker (SCREENS.md 1.8). */
+export const readAccounts = (api: ApiClient) =>
+  runRead({ method: "GET", path: "/api/query/accounts?limit=50" }, () => api.GET("/api/query/accounts", { params: { query: { limit: 50 } } }));
+
+/** N2 with limit 1: only unread_count is used (G3). */
+export const readUnreadCount = async (api: ApiClient, accountId: string): Promise<number> => {
+  const page = await runRead({ method: "GET", path: `/api/notifications?account_id=${accountId}&limit=1` }, () =>
+    api.GET("/api/notifications", { params: { query: { account_id: accountId, limit: 1 } } }),
+  );
+  return page.unread_count;
+};

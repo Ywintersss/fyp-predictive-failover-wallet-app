@@ -13,3 +13,10 @@
 - **Alternatives:** Apply every scenario to every endpoint, L1 included (rejected: `timeout` would hold the whole app frozen until each L1 poll timed out).
 - **Affects:** `frontend/src/mocks/handlers.ts`, `frontend/src/mocks/scenarios.ts`
 - **Needs review:** No
+
+### CC-043 · Decision · Phase C · 2026-09-27
+- **What:** App structure for the screens. (1) The app name in the header is "Wallet". (2) One layout route renders the shell. A pathless child route holds every page and carries the route error boundary, so an error in a page keeps the header and navigation. The shell route has its own boundary for errors in the shell itself. (3) SCREENS.md 4.9 (not found, error boundary) is built with the shell in this task, because every route needs it from the start. Step 8 covers routes 4.1 to 4.8 as `phase-c/8a` to `phase-c/8h`, one commit per route. (4) Connection-lost tracking (SCREENS.md 3) watches reads through the query cache, and L1 is excluded, since a failing L1 means "no run" rather than "wallet unreachable" (SCREENS.md 1.6). A 404 neither sets nor clears the banner. (5) A saved active account is checked with A2 on the primary. Only a 404 clears it and sends the user to `/accounts/new` with the note, so a replica that lags behind a new account cannot log the user out.
+- **Why:** SCREENS.md 3 and 4.9 say what the shell shows but not how routes nest. SCREENS.md 1.8 does not say which endpoint confirms that the saved account still exists.
+- **Alternatives:** Check the saved account with Q2 (rejected: a new account can be missing from a lagging replica).
+- **Affects:** `frontend/src/routes.tsx`, `frontend/src/app/*`
+- **Needs review:** No

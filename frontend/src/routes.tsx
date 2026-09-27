@@ -1,13 +1,32 @@
 import { lazy, Suspense } from "react";
 import type { RouteObject } from "react-router";
+import { RequireAccount } from "./app/RequireAccount";
+import { RouteError } from "./app/RouteError";
+import { Shell } from "./app/Shell";
 import { FoundationPage } from "./FoundationPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { OpenAccountPage } from "./pages/OpenAccountPage";
 
 // Critical: the ternary is replaced at build time. In production import.meta.env.DEV is
 // false, so the dynamic import and the page are dropped from the bundle (brief 7.2 item 3).
 const ComponentsPage = import.meta.env.DEV ? lazy(() => import("./dev/ComponentsPage")) : null;
 
 export const routes: RouteObject[] = [
-  { path: "/", element: <FoundationPage /> },
+  {
+    element: <Shell />,
+    errorElement: <RouteError />,
+    children: [
+      {
+        // Pathless route: a page error renders here, inside the shell (CC-043).
+        errorElement: <RouteError />,
+        children: [
+          { index: true, element: <RequireAccount><FoundationPage /></RequireAccount> },
+          { path: "accounts/new", element: <OpenAccountPage /> },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
+    ],
+  },
   ...(ComponentsPage
     ? [
         {
