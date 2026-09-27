@@ -8,7 +8,7 @@ import { renderApp } from "./test/renderApp";
 
 test("the home route renders inside the shell", async () => {
   renderApp();
-  expect(await screen.findByRole("link", { name: "Wallet" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
 });
 
 test("the dev component page is registered in dev builds", async () => {

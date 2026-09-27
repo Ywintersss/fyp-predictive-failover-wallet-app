@@ -11,6 +11,8 @@ export const queryKeys = {
   unread: (accountId: string) => ["notifications", accountId, "unread"] as const,
   loadgen: () => ["loadgen"] as const,
   balance: (accountId: string) => ["balance", accountId] as const,
+  history: (accountId: string, filter: "all" | "in" | "out", cursor: string | null, limit: number) => ["history", accountId, filter, cursor, limit] as const,
+  summary: (accountId: string, month: string) => ["summary", accountId, month] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -35,3 +37,20 @@ export const readLoadgen = (api: ApiClient) => runRead({ method: "GET", path: "/
 /** Q2 on the replica: the balance shown on Home and as the send helper (SCREENS.md 1.7). */
 export const readQueryAccount = (api: ApiClient, id: string): Promise<Account> =>
   runRead({ method: "GET", path: `/api/query/accounts/${id}` }, () => api.GET("/api/query/accounts/{account_id}", { params: { path: { account_id: id } } }));
+
+export type HistoryQuery = { direction: "in" | "out" | null; cursor: string | null; limit: number };
+
+/** Q3: history on the replica (G2, G10). Null parameters are left out of the query string. */
+export const readHistory = (api: ApiClient, accountId: string, { direction, cursor, limit }: HistoryQuery) => {
+  const query = { limit, ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) };
+  const search = new URLSearchParams({ limit: String(limit), ...(direction ? { direction } : {}), ...(cursor ? { cursor } : {}) });
+  return runRead({ method: "GET", path: `/api/query/accounts/${accountId}/transactions?${search.toString()}` }, () =>
+    api.GET("/api/query/accounts/{account_id}/transactions", { params: { path: { account_id: accountId }, query } }),
+  );
+};
+
+/** Q5: money in and money out for one month, in Malaysia time (G5, G10). */
+export const readSummary = (api: ApiClient, accountId: string, month: string) =>
+  runRead({ method: "GET", path: `/api/query/accounts/${accountId}/summary?month=${month}` }, () =>
+    api.GET("/api/query/accounts/{account_id}/summary", { params: { path: { account_id: accountId }, query: { month } } }),
+  );

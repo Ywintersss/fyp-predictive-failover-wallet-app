@@ -3,7 +3,7 @@ import type { RouteObject } from "react-router";
 import { RequireAccount } from "./app/RequireAccount";
 import { RouteError } from "./app/RouteError";
 import { Shell } from "./app/Shell";
-import { FoundationPage } from "./FoundationPage";
+import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenAccountPage } from "./pages/OpenAccountPage";
 
@@ -20,7 +20,7 @@ export const routes: RouteObject[] = [
         // Pathless route: a page error renders here, inside the shell (CC-043).
         errorElement: <RouteError />,
         children: [
-          { index: true, element: <RequireAccount><FoundationPage /></RequireAccount> },
+          { index: true, element: <RequireAccount><HomePage /></RequireAccount> },
           { path: "accounts/new", element: <OpenAccountPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

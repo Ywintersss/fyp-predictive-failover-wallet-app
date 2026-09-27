@@ -41,3 +41,10 @@
 - **Alternatives:** A fresh ID after "Edit details" (rejected: a late first commit plus the edited resend would pay twice).
 - **Affects:** `frontend/src/outcome/*`, `frontend/src/components/failover/UnknownOutcome.tsx`
 - **Needs review:** No
+
+### CC-047 · Decision · Phase C · 2026-09-27
+- **What:** Brief step 8 is committed one route at a time, `phase-c/8a` (Home) to `phase-c/8h` (Status), in the SCREENS.md order. Route 4.9 was built with the shell (CC-043). On Home, while frozen, "Send money" and "Top up" become disabled buttons with one shared reason line; otherwise they are links styled as buttons. The month list is the current month and the 5 before it, counted in `Asia/Kuala_Lumpur` like Q5 (G5). Links to a receipt carry `{ knownSent: true }`, so the receipt can tell "not caught up yet" from "no such transaction" (SCREENS.md 4.5).
+- **Why:** One commit per route keeps each reviewable, as CC-034 did for components. SCREENS.md 4.1 does not say how disabled actions look, or which time zone the month list uses.
+- **Alternatives:** One commit for all routes (rejected: too large to review).
+- **Affects:** `frontend/src/pages/*`, `frontend/src/lib/months.ts`, `frontend/src/app/receiptState.ts`
+- **Needs review:** No
