@@ -33,6 +33,10 @@ test("S1 polls on its interval and stops when the route is left", async () => {
   const { requests, router } = renderApp({ path: "/status", intervals: { statusMs: 50 } });
   await waitFor(() => expect(requests.filter(S1).length).toBeGreaterThanOrEqual(8));
   await router.navigate("/nowhere");
+  // navigate() resolves before React unmounts the page, so one last tick can still start.
+  // Wait for the page to be gone and for that tick to land, then watch four intervals.
+  await screen.findByRole("heading", { name: "Page not found." });
+  await sleep(100);
   resetRequestLog();
   await sleep(200);
   expect(requests.filter(S1)).toEqual([]);
