@@ -1,0 +1,89 @@
+import type { RequestDebug } from "../lib/api";
+import { STILL_UNREACHABLE, type Failure, type Rejection } from "./messages";
+
+/**
+ * SCREENS.md 2.1, shared by /send and /topup:
+ *   editing -> reviewing -> submitting -> sent | rejected | failed | unknown
+ *   unknown -> checking -> sent | not_sent | unknown
+ * carriedId: after "Not sent", every later attempt reuses that ID (CC-046).
+ */
+type Carried = { carriedId: string | null };
+export type OutcomeState<D, S> =
+  | ({ status: "editing" } & Carried)
+  | ({ status: "reviewing"; draft: D; id: string } & Carried)
+  | ({ status: "submitting"; draft: D; id: string } & Carried)
+  | ({ status: "sent"; draft: D; id: string; sent: S } & Carried)
+  | ({ status: "rejected"; draft: D; id: string; rejection: Rejection; debug: RequestDebug } & Carried)
+  | ({ status: "failed"; draft: D; id: string; failure: Failure; debug: RequestDebug } & Carried)
+  | ({ status: "unknown"; draft: D; id: string; debug: RequestDebug; message: string | null } & Carried)
+  | ({ status: "checking"; draft: D; id: string; debug: RequestDebug } & Carried)
+  | ({ status: "not_sent"; draft: D; id: string } & Carried);
+
+export type OutcomeEvent<D, S> =
+  | { type: "review"; draft: D; newId: string }
+  | { type: "back" }
+  | { type: "submit" }
+  | { type: "sent"; sent: S }
+  | { type: "rejected"; rejection: Rejection; debug: RequestDebug }
+  | { type: "failed"; failure: Failure; debug: RequestDebug }
+  | { type: "unknown"; debug: RequestDebug }
+  | { type: "check" }
+  | { type: "check_sent"; sent: S }
+  | { type: "check_not_sent" }
+  | { type: "check_unknown"; debug: RequestDebug }
+  | { type: "edit" }
+  | { type: "reset" };
+
+export const initialOutcome = <D, S>(): OutcomeState<D, S> => ({ status: "editing", carriedId: null });
+
+/** Pure. An event that does not apply to the current state returns the same state object. */
+export const outcomeReducer = <D, S>(state: OutcomeState<D, S>, event: OutcomeEvent<D, S>): OutcomeState<D, S> => {
+  switch (event.type) {
+    case "review":
+      // The ID is generated when the dialog opens (SCREENS.md 2.1.1), unless one is carried.
+      if (state.status === "editing" || state.status === "rejected") {
+        return { status: "reviewing", draft: event.draft, id: state.carriedId ?? event.newId, carriedId: state.carriedId };
+      }
+      if (state.status === "not_sent") return { status: "reviewing", draft: event.draft, id: state.id, carriedId: state.id };
+      return state;
+    case "back":
+      return state.status === "reviewing" ? { status: "editing", carriedId: state.carriedId } : state;
+    case "submit":
+      return state.status === "reviewing" ? { status: "submitting", draft: state.draft, id: state.id, carriedId: state.carriedId } : state;
+    case "sent":
+      return state.status === "submitting" ? { status: "sent", draft: state.draft, id: state.id, sent: event.sent, carriedId: null } : state;
+    case "rejected":
+      return state.status === "submitting"
+        ? { status: "rejected", draft: state.draft, id: state.id, rejection: event.rejection, debug: event.debug, carriedId: state.carriedId }
+        : state;
+    case "failed":
+      if (state.status !== "submitting") return state;
+      // A 409 means this ID is already committed with another payload: carrying it is pointless.
+      return {
+        status: "failed",
+        draft: state.draft,
+        id: state.id,
+        failure: event.failure,
+        debug: event.debug,
+        carriedId: event.failure.code === "IDEMPOTENCY_CONFLICT" ? null : state.carriedId,
+      };
+    case "unknown":
+      return state.status === "submitting"
+        ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, message: null, carriedId: state.carriedId }
+        : state;
+    case "check":
+      return state.status === "unknown" ? { status: "checking", draft: state.draft, id: state.id, debug: state.debug, carriedId: state.carriedId } : state;
+    case "check_sent":
+      return state.status === "checking" ? { status: "sent", draft: state.draft, id: state.id, sent: event.sent, carriedId: null } : state;
+    case "check_not_sent":
+      return state.status === "checking" ? { status: "not_sent", draft: state.draft, id: state.id, carriedId: state.id } : state;
+    case "check_unknown":
+      return state.status === "checking"
+        ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, message: STILL_UNREACHABLE, carriedId: state.carriedId }
+        : state;
+    case "edit":
+      return state.status === "rejected" ? { status: "editing", carriedId: state.carriedId } : state;
+    case "reset":
+      return state.status === "sent" || state.status === "failed" || state.status === "not_sent" ? { status: "editing", carriedId: state.carriedId } : state;
+  }
+};

@@ -10,22 +10,25 @@ export type UnknownOutcomeProps = {
   message?: string;
   /** Debug block slot (SCREENS.md 2.3), filled in Phase C. */
   detail?: ReactNode;
+  /** Run lock: Check status is a request, so it waits for the run to end (SCREENS.md 1.6). */
+  disabledReason?: string;
 };
 
-const DEFAULT_MESSAGE = "The request timed out, so money may or may not have moved. Check status before sending again.";
+// Cause-neutral (CC-040 item 4): the outcome is unknown after a timeout, a dropped connection or an unreadable body alike.
+const DEFAULT_MESSAGE = "The service didn't confirm this request, so money may or may not have moved. Check status before sending again.";
 
 /**
  * Warning alert with "Check status" as the primary action (DESIGN.md 10.7).
  * Critical: never offers "Send again" until a check has run.
  */
-export const UnknownOutcome = ({ transactionId, onCheckStatus, checking = false, message = DEFAULT_MESSAGE, detail }: UnknownOutcomeProps) => (
+export const UnknownOutcome = ({ transactionId, onCheckStatus, checking = false, message = DEFAULT_MESSAGE, detail, disabledReason }: UnknownOutcomeProps) => (
   <div className="flex flex-col gap-sm">
     <InlineAlert
       variant="warning"
       title="Status unknown"
       announce
       actions={
-        <Button loading={checking} onClick={onCheckStatus}>
+        <Button loading={checking} onClick={onCheckStatus} disabled={disabledReason !== undefined} disabledReason={disabledReason}>
           Check status
         </Button>
       }

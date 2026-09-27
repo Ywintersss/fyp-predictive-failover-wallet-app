@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from "vitest";
-import { ERROR_CODES, classify, createApiClient, isErrorEnvelope, logRequest, runRequest, type ErrorCode, type RawResult } from "./api";
+import { ERROR_CODES, classify, classifyCheck, createApiClient, isErrorEnvelope, logRequest, runCheck, runRequest, type ErrorCode, type RawResult } from "./api";
 
 const envelope = (code: ErrorCode) => ({
   error: { code, message: "m", retryable: false, request_id: "req-1" },
@@ -179,5 +179,70 @@ describe("request log (SCREENS.md 2.3)", () => {
     vi.spyOn(console, "groupEnd").mockImplementation(() => undefined);
     await runRequest({ method: "GET", path: "/api/loadgen/status" }, async () => ({ data: {}, response: new Response(null, { status: 200 }) }));
     expect(group).toHaveBeenCalledWith(expect.stringMatching(/^\[api\] GET \/api\/loadgen\/status 200 \(\d+ ms\)$/));
+  });
+});
+
+describe("the returned ID must match the ID sent (CC-040, CC-045)", () => {
+  const sentId = "0b6f6b8e-6a4e-4a5b-9d51-3a2d7f6e1c20";
+
+  test.each([201, 200])("%s with the same id is sent", (status) => {
+    expect(classify(response(status, { id: sentId }), { expectedId: sentId })).toEqual({ state: "sent", status });
+  });
+
+  test.each([
+    [{ id: "11111111-1111-4111-8111-111111111111" }],
+    [{}],
+    [{ id: null }],
+  ])("201 with %j is unknown with kind id_mismatch", (body) => {
+    expect(classify(response(201, body), { expectedId: sentId })).toEqual({ state: "unknown", status: 201, kind: "id_mismatch", code: null });
+  });
+
+  test("runRequest passes expectedId to classify", async () => {
+    const client = createApiClient({ baseUrl: "http://test", fetch: async () => json(201, { id: "11111111-1111-4111-8111-111111111111" }) });
+    const result = await runRequest({ method: "POST", path: "/api/transfers", transactionId: sentId, expectedId: sentId }, () =>
+      client.POST("/api/transfers", { body: { ...transferBody, id: sentId } }),
+    );
+    expect(result.outcome).toMatchObject({ state: "unknown", kind: "id_mismatch" });
+    expect(result.data).toBeUndefined();
+    expect(result.debug.kind).toBe("id_mismatch");
+  });
+});
+
+describe("classifyCheck: T3 for Check status (SCREENS.md 2.1)", () => {
+  const id = "0b6f6b8e-6a4e-4a5b-9d51-3a2d7f6e1c20";
+
+  test("200 for this ID is sent", () => {
+    expect(classifyCheck(response(200, { id }), id)).toEqual({ state: "sent" });
+  });
+
+  test("404 TRANSACTION_NOT_FOUND is not_sent", () => {
+    expect(classifyCheck(response(404, envelope("TRANSACTION_NOT_FOUND")), id)).toEqual({ state: "not_sent" });
+  });
+
+  test.each([
+    [response(200, { id: "11111111-1111-4111-8111-111111111111" }), "id_mismatch"],
+    [response(404, { detail: "Not Found" }), "unparseable"],
+    [response(404, envelope("ACCOUNT_NOT_FOUND")), "envelope"],
+    [response(503, envelope("DB_UNAVAILABLE")), "envelope"],
+    [{ kind: "thrown", error: new DOMException("t", "TimeoutError") } as RawResult, "timeout"],
+    [{ kind: "thrown", error: new TypeError("fetch failed") } as RawResult, "network"],
+  ])("%j stays unknown (%s)", (result, kind) => {
+    expect(classifyCheck(result, id)).toMatchObject({ state: "unknown", kind });
+  });
+
+  test("runCheck asks T3 on the primary and returns the transaction when sent", async () => {
+    const seen: string[] = [];
+    const client = createApiClient({
+      baseUrl: "http://test",
+      fetch: async (request) => {
+        seen.push(new URL(request.url).pathname);
+        return json(200, { id });
+      },
+    });
+    const result = await runCheck(client, id);
+    expect(seen).toEqual([`/api/transactions/${id}`]);
+    expect(result.outcome).toEqual({ state: "sent" });
+    expect(result.transaction).toEqual({ id });
+    expect(result.debug).toMatchObject({ method: "GET", status: 200, transactionId: id, kind: null });
   });
 });

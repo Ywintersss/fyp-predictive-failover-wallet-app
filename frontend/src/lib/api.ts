@@ -7,6 +7,7 @@ export const REQUEST_TIMEOUT_MS = 5000;
 
 export type ErrorCode = components["schemas"]["ErrorCode"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type Transaction = components["schemas"]["Transaction"];
 
 export const ERROR_CODES = [
   "VALIDATION_ERROR",
@@ -50,7 +51,7 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 export const api = createApiClient();
 
 export type RawResult = { kind: "response"; status: number; body: unknown } | { kind: "thrown"; error: unknown };
-export type ErrorKind = "timeout" | "network" | "envelope" | "unparseable";
+export type ErrorKind = "timeout" | "network" | "envelope" | "unparseable" | "id_mismatch";
 export type Outcome =
   | { state: "sent"; status: number }
   | { state: "rejected" | "failed"; status: number; code: ErrorCode; envelope: ErrorEnvelope }
@@ -83,12 +84,15 @@ export const isErrorEnvelope = (body: unknown): body is ErrorEnvelope => {
   );
 };
 
+const bodyId = (body: unknown): unknown => (typeof body === "object" && body !== null && "id" in body ? body.id : undefined);
+
 /**
  * Turns any result into an outcome state (SCREENS.md 2.2). Identical in dev and prod.
  * Critical: a missing or unreadable response is "unknown", never "failed". The connection
- * can drop after the server committed, so no response never means no money moved.
+ * can drop after the server committed, so no response never means no money moved. With
+ * expectedId, a success body for a different ID is not proof either (CC-045).
  */
-export const classify = (result: RawResult): Outcome => {
+export const classify = (result: RawResult, options: { expectedId?: string } = {}): Outcome => {
   if (result.kind === "thrown") {
     const name = errorName(result.error);
     const kind: ErrorKind =
@@ -97,10 +101,9 @@ export const classify = (result: RawResult): Outcome => {
   }
   const { status, body } = result;
   if (status === 200 || status === 201) {
-    // A success status with no JSON object behind it is not proof the money moved.
-    return typeof body === "object" && body !== null
-      ? { state: "sent", status }
-      : { state: "unknown", status, kind: "unparseable", code: null };
+    if (typeof body !== "object" || body === null) return { state: "unknown", status, kind: "unparseable", code: null };
+    if (options.expectedId !== undefined && bodyId(body) !== options.expectedId) return { state: "unknown", status, kind: "id_mismatch", code: null };
+    return { state: "sent", status };
   }
   if (!isErrorEnvelope(body)) return { state: "unknown", status, kind: "unparseable", code: null };
   const code = body.error.code;
@@ -121,8 +124,6 @@ export type RequestDebug = {
   startedAtUtc: string;
 };
 
-type FetchResult<T> = { data?: T; error?: unknown; response: Response };
-
 /** SCREENS.md 2.3: every request is logged with console.groupCollapsed in debug mode. */
 export const logRequest = (debug: RequestDebug, enabled: boolean = flags.debug): void => {
   if (!enabled) return;
@@ -131,34 +132,83 @@ export const logRequest = (debug: RequestDebug, enabled: boolean = flags.debug):
   console.groupEnd();
 };
 
-/** Runs one request, classifies it and records the debug fields of SCREENS.md 2.3. */
-export const runRequest = async <T>(
-  meta: { method: string; path: string; transactionId?: string },
-  call: () => Promise<FetchResult<T>>,
-): Promise<{ outcome: Outcome; data: T | undefined; debug: RequestDebug }> => {
+type FetchResult<T> = { data?: T; error?: unknown; response: Response };
+type Execution<T> = { raw: RawResult; data: T | undefined; startedAt: Date; start: number };
+type RequestMeta = { method: string; path: string; transactionId?: string; expectedId?: string };
+
+/** Runs a call once and captures the raw result. Never throws. */
+const execute = async <T>(call: () => Promise<FetchResult<T>>): Promise<Execution<T>> => {
   const startedAt = new Date();
   const start = performance.now();
-  let raw: RawResult;
-  let data: T | undefined;
   try {
     const result = await call();
-    data = result.data;
-    raw = { kind: "response", status: result.response.status, body: result.error ?? result.data };
+    return { raw: { kind: "response", status: result.response.status, body: result.error ?? result.data }, data: result.data, startedAt, start };
   } catch (error) {
-    raw = { kind: "thrown", error };
+    return { raw: { kind: "thrown", error }, data: undefined, startedAt, start };
   }
-  const outcome = classify(raw);
-  const debug: RequestDebug = {
-    method: meta.method,
-    path: meta.path,
-    status: outcome.status,
-    kind: outcome.state === "unknown" ? outcome.kind : outcome.state === "sent" ? null : "envelope",
-    code: outcome.state === "sent" ? null : outcome.code,
-    requestId: raw.kind === "response" && isErrorEnvelope(raw.body) ? raw.body.error.request_id : null,
-    transactionId: meta.transactionId ?? null,
-    elapsedMs: Math.round(performance.now() - start),
-    startedAtUtc: startedAt.toISOString(),
-  };
+};
+
+const debugFor = <T>(meta: RequestMeta, run: Execution<T>, status: number | null, kind: ErrorKind | null, code: ErrorCode | null): RequestDebug => ({
+  method: meta.method,
+  path: meta.path,
+  status,
+  kind,
+  code,
+  requestId: run.raw.kind === "response" && isErrorEnvelope(run.raw.body) ? run.raw.body.error.request_id : null,
+  transactionId: meta.transactionId ?? null,
+  elapsedMs: Math.round(performance.now() - run.start),
+  startedAtUtc: run.startedAt.toISOString(),
+});
+
+/** Runs one write, classifies it and records the debug fields of SCREENS.md 2.3. */
+export const runRequest = async <T>(
+  meta: RequestMeta,
+  call: () => Promise<FetchResult<T>>,
+): Promise<{ outcome: Outcome; data: T | undefined; debug: RequestDebug }> => {
+  const run = await execute(call);
+  const outcome = classify(run.raw, { expectedId: meta.expectedId });
+  const debug = debugFor(
+    meta,
+    run,
+    outcome.status,
+    outcome.state === "unknown" ? outcome.kind : outcome.state === "sent" ? null : "envelope",
+    outcome.state === "sent" ? null : outcome.code,
+  );
   logRequest(debug);
-  return { outcome, data: outcome.state === "sent" ? data : undefined, debug };
+  return { outcome, data: outcome.state === "sent" ? run.data : undefined, debug };
+};
+
+export type CheckOutcome = { state: "sent" } | { state: "not_sent" } | { state: "unknown"; status: number | null; kind: ErrorKind; code: ErrorCode | null };
+
+/**
+ * "Check status" (SCREENS.md 2.1): T3 on the primary. Only a 404 TRANSACTION_NOT_FOUND means
+ * not sent; only a 200 for this exact ID means sent. Everything else stays unknown.
+ */
+export const classifyCheck = (result: RawResult, id: string): CheckOutcome => {
+  if (result.kind === "thrown") {
+    const outcome = classify(result);
+    return outcome.state === "unknown" ? outcome : { state: "unknown", status: null, kind: "network", code: null };
+  }
+  const { status, body } = result;
+  if (status === 200) {
+    if (typeof body === "object" && body !== null && bodyId(body) === id) return { state: "sent" };
+    return { state: "unknown", status, kind: typeof body === "object" && body !== null ? "id_mismatch" : "unparseable", code: null };
+  }
+  if (!isErrorEnvelope(body)) return { state: "unknown", status, kind: "unparseable", code: null };
+  if (status === 404 && body.error.code === "TRANSACTION_NOT_FOUND") return { state: "not_sent" };
+  return { state: "unknown", status, kind: "envelope", code: body.error.code };
+};
+
+/** Runs the T3 check once. Manual only: nothing polls T3 (SCREENS.md 2.1.5). */
+export const runCheck = async (
+  client: ApiClient,
+  id: string,
+): Promise<{ outcome: CheckOutcome; transaction: Transaction | undefined; debug: RequestDebug }> => {
+  const meta: RequestMeta = { method: "GET", path: `/api/transactions/${id}`, transactionId: id };
+  const run = await execute(() => client.GET("/api/transactions/{transaction_id}", { params: { path: { transaction_id: id } } }));
+  const outcome = classifyCheck(run.raw, id);
+  const status = run.raw.kind === "response" ? run.raw.status : null;
+  const debug = debugFor(meta, run, status, outcome.state === "unknown" ? outcome.kind : null, outcome.state === "unknown" ? outcome.code : null);
+  logRequest(debug);
+  return { outcome, transaction: outcome.state === "sent" ? run.data : undefined, debug };
 };

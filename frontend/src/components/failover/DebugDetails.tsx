@@ -8,6 +8,7 @@ const KIND_LABEL: Record<Exclude<ErrorKind, "envelope">, string> = {
   timeout: "timeout",
   network: "network",
   unparseable: "unparseable body",
+  id_mismatch: "response ID did not match",
 };
 
 const kindLabel = ({ kind, code }: RequestDebug): string => {

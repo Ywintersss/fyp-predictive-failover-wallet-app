@@ -47,3 +47,22 @@ test("ErrorBoundaryPage accepts non-Error values", () => {
   render(<ErrorBoundaryPage error="plain string" showDetail />);
   expect(screen.getByText(/plain string/)).toBeInTheDocument();
 });
+
+test("UnknownOutcome's default message does not name a cause (CC-040)", () => {
+  render(
+    <ToastProvider>
+      <UnknownOutcome transactionId="3f2a9c1e-0b6f-4a5b-9d51-3a2d7f6e81be" onCheckStatus={() => undefined} />
+    </ToastProvider>,
+  );
+  expect(screen.getByText("The service didn't confirm this request, so money may or may not have moved. Check status before sending again.")).toBeInTheDocument();
+});
+
+test("UnknownOutcome disables Check status with a reason during a run", () => {
+  render(
+    <ToastProvider>
+      <UnknownOutcome transactionId="3f2a9c1e-0b6f-4a5b-9d51-3a2d7f6e81be" onCheckStatus={() => undefined} disabledReason="Paused while an experiment run is in progress." />
+    </ToastProvider>,
+  );
+  expect(screen.getByRole("button", { name: "Check status" })).toBeDisabled();
+  expect(screen.getAllByText("Paused while an experiment run is in progress.").length).toBeGreaterThan(0);
+});

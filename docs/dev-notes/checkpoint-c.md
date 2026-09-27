@@ -27,3 +27,17 @@
 - **Alternatives:** Pause the whole QueryClient (rejected: TanStack Query has no global pause that also blocks `fetchQuery`, and user-triggered requests still need disabled controls).
 - **Affects:** `frontend/src/app/useWalletQuery.ts`, `frontend/src/app/runStatus.tsx`, `frontend/src/lib/queryClient.ts`
 - **Needs review:** No
+
+### CC-045 · Deviation candidate · Phase C · 2026-09-27
+- **What:** On T1, T2 and A1, a 200 or 201 counts as `sent` only when the returned `id` equals the ID the UI sent. Any other success body is `unknown` with the new error kind `id_mismatch`, and "Check status" resolves it through T3. The same rule applies to the T3 check: a 200 is `sent` only for the ID asked about.
+- **Why:** CC-040 item (1), approved at Checkpoint B. It is on the write path, so rule 8 of the brief requires this entry. It changes only how the UI classifies a response. What is sent, when, and how often are unchanged: no extra request, no retry and no timeout change.
+- **Alternatives:** Keep "any JSON object is sent" (rejected at Checkpoint B).
+- **Affects:** `frontend/src/lib/api.ts` (`classify`, `classifyCheck`, `runRequest`, `runCheck`)
+- **Needs review:** Yes
+
+### CC-046 · Decision · Phase C · 2026-09-27
+- **What:** Outcome details SCREENS.md 2 leaves open. (1) Once a check returns "Not sent", the transfer ID is carried: every later attempt from the same form reuses it, even after "Edit details", until the attempt is sent or fails with 409. A late commit of the first attempt then meets the idempotency rule instead of paying twice. (2) A "Not sent" attempt stays in the session list with that status, so a reload still shows what happened. It leaves the list only when an attempt with that ID is sent. (3) Top-ups use the same copy with their own nouns: "Top-up failed. No money moved.", and 409 reads "This top-up ID was already used for a different top-up. Start a new top-up." (4) The default unknown text is cause-neutral (CC-040 item 4): "The service didn't confirm this request, so money may or may not have moved. Check status before sending again." (5) A second click on Send while a request is in flight sends nothing: the request already carries the same ID.
+- **Why:** SCREENS.md 2.1 point 3 requires that "a late commit of the first attempt cannot cause a double payment", which only holds if an edited resend keeps the ID. The other points fill copy and list gaps.
+- **Alternatives:** A fresh ID after "Edit details" (rejected: a late first commit plus the edited resend would pay twice).
+- **Affects:** `frontend/src/outcome/*`, `frontend/src/components/failover/UnknownOutcome.tsx`
+- **Needs review:** No
