@@ -5,6 +5,7 @@ import { api, type ApiClient } from "../lib/api";
 import { createQueryClient } from "../lib/queryClient";
 import { ActiveAccountProvider } from "./activeAccount";
 import { ApiContext } from "./ApiContext";
+import { BalanceStoreProvider } from "./balances";
 import { DEFAULT_INTERVALS, IntervalsContext, type Intervals } from "./AppConfig";
 import { ConnectionContext, createConnectionStore } from "./connection";
 import { RunStatusProvider } from "./runStatus";
@@ -23,7 +24,9 @@ export const AppProviders = ({ client = api, intervals, children }: AppProviders
           <ConnectionContext.Provider value={connection}>
             <ToastProvider>
               <RunStatusProvider>
-                <ActiveAccountProvider>{children}</ActiveAccountProvider>
+                <ActiveAccountProvider>
+                  <BalanceStoreProvider>{children}</BalanceStoreProvider>
+                </ActiveAccountProvider>
               </RunStatusProvider>
             </ToastProvider>
           </ConnectionContext.Provider>

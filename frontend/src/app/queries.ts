@@ -10,6 +10,7 @@ export const queryKeys = {
   account: (id: string) => ["account", id] as const,
   unread: (accountId: string) => ["notifications", accountId, "unread"] as const,
   loadgen: () => ["loadgen"] as const,
+  balance: (accountId: string) => ["balance", accountId] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -30,3 +31,7 @@ export const readUnreadCount = async (api: ApiClient, accountId: string): Promis
 
 /** L1: never touches a database (G8), and the only request allowed during a run. */
 export const readLoadgen = (api: ApiClient) => runRead({ method: "GET", path: "/api/loadgen/status" }, () => api.GET("/api/loadgen/status"));
+
+/** Q2 on the replica: the balance shown on Home and as the send helper (SCREENS.md 1.7). */
+export const readQueryAccount = (api: ApiClient, id: string): Promise<Account> =>
+  runRead({ method: "GET", path: `/api/query/accounts/${id}` }, () => api.GET("/api/query/accounts/{account_id}", { params: { path: { account_id: id } } }));
