@@ -10,6 +10,7 @@ import { ReadError } from "../lib/reads";
 import { useActiveAccount } from "./activeAccount";
 import { useApi } from "./ApiContext";
 import { queryKeys, readAccount, readAccounts } from "./queries";
+import { useFreezeReason } from "./runStatus";
 import { useWalletQuery } from "./useWalletQuery";
 
 /** "Find by ID" (SCREENS.md 1.8.2): checks the ID with A2 before switching to it. */
@@ -20,9 +21,11 @@ const FindAccountForm = ({ onFound }: { onFound: (id: string) => void }) => {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [checking, setChecking] = useState(false);
+  const freezeReason = useFreezeReason();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (freezeReason !== null) return;
     const id = value.trim();
     if (!isUuid(id)) {
       setError("Enter a full account ID.");
@@ -50,7 +53,7 @@ const FindAccountForm = ({ onFound }: { onFound: (id: string) => void }) => {
       <Field label="Account ID" error={error}>
         {(control) => <TextInput {...control} value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" spellCheck={false} />}
       </Field>
-      <Button type="submit" variant="secondary" loading={checking}>
+      <Button type="submit" variant="secondary" loading={checking} disabled={freezeReason !== null} disabledReason={freezeReason ?? undefined}>
         Use this account
       </Button>
     </form>

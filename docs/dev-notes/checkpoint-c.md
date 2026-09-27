@@ -20,3 +20,10 @@
 - **Alternatives:** Check the saved account with Q2 (rejected: a new account can be missing from a lagging replica).
 - **Affects:** `frontend/src/routes.tsx`, `frontend/src/app/*`
 - **Needs review:** No
+
+### CC-044 · Decision · Phase C · 2026-09-27
+- **What:** The read freeze (SCREENS.md 1.6) is enforced in one place, `useWalletQuery`, which disables every read and poll while frozen. A guard test fails if any other file calls `useQuery`, except the L1 poll itself. "Frozen" also covers the moment before L1 first answers, so the app never fires a burst of reads into a run that has already started. When L1 turns idle, the reads on screen become enabled again, and each one fetches once because its data is stale. Controls that trigger a request (Review, Send, Top up, Open account, Check status, Find by ID, search, Mark all as read, Export) are disabled with the reason "Paused while an experiment run is in progress." The query client also sets `refetchOnReconnect: false`, so a browser "online" event cannot fire reads during a run (CC-040).
+- **Why:** SCREENS.md 1.6 allows no request except L1 while `running`. A per-screen check could be forgotten on one screen. A central gate plus a guard test cannot.
+- **Alternatives:** Pause the whole QueryClient (rejected: TanStack Query has no global pause that also blocks `fetchQuery`, and user-triggered requests still need disabled controls).
+- **Affects:** `frontend/src/app/useWalletQuery.ts`, `frontend/src/app/runStatus.tsx`, `frontend/src/lib/queryClient.ts`
+- **Needs review:** No

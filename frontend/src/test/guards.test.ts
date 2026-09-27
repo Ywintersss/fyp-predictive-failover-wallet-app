@@ -50,3 +50,8 @@ test("every package.json version is an exact pin", () => {
   const loose = Object.entries(versions).filter(([, version]) => !/^\d+\.\d+\.\d+$/.test(version));
   expect(loose).toEqual([]);
 });
+
+test("reads go through useWalletQuery so the read freeze cannot be skipped (CC-044)", () => {
+  const allowed = new Set(["app/useWalletQuery.ts", "app/runStatus.tsx"]);
+  expect(offenders(/\buseQuery\(/, (path) => allowed.has(path) || path.endsWith(".test.ts") || path.endsWith(".test.tsx"))).toEqual([]);
+});

@@ -33,3 +33,7 @@ test("read hooks see failures and successes with the query meta", async () => {
   await expect(client.fetchQuery({ queryKey: ["b"], queryFn: async () => Promise.reject(new Error("x")), meta: { tag: "b" } })).rejects.toThrow("x");
   expect(seen).toEqual(["ok:a", "error:b"]);
 });
+
+test("reads do not refetch when the browser comes back online (CC-040)", () => {
+  expect(createQueryClient().getDefaultOptions().queries?.refetchOnReconnect).toBe(false);
+});

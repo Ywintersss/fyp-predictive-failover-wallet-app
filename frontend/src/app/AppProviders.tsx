@@ -7,6 +7,7 @@ import { ActiveAccountProvider } from "./activeAccount";
 import { ApiContext } from "./ApiContext";
 import { DEFAULT_INTERVALS, IntervalsContext, type Intervals } from "./AppConfig";
 import { ConnectionContext, createConnectionStore } from "./connection";
+import { RunStatusProvider } from "./runStatus";
 
 export type AppProvidersProps = { client?: ApiClient; intervals?: Partial<Intervals>; children: ReactNode };
 
@@ -21,7 +22,9 @@ export const AppProviders = ({ client = api, intervals, children }: AppProviders
         <IntervalsContext.Provider value={config}>
           <ConnectionContext.Provider value={connection}>
             <ToastProvider>
-              <ActiveAccountProvider>{children}</ActiveAccountProvider>
+              <RunStatusProvider>
+                <ActiveAccountProvider>{children}</ActiveAccountProvider>
+              </RunStatusProvider>
             </ToastProvider>
           </ConnectionContext.Provider>
         </IntervalsContext.Provider>

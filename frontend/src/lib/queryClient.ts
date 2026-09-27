@@ -16,7 +16,7 @@ export const createQueryClient = (hooks: ReadHooks = {}): QueryClient =>
       onSuccess: (_data, query) => hooks.onReadSuccess?.(query.meta),
     }),
     defaultOptions: {
-      queries: { retry: false, refetchOnWindowFocus: false },
+      queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
       mutations: { retry: false },
     },
   });
