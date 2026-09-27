@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import type { components } from "../api/schema";
 import { useRequiredAccount } from "../app/activeAccount";
 import { useApi } from "../app/ApiContext";
-import { useBalanceStore, useDisplayedBalance } from "../app/balances";
+import { newBalanceAfter, useBalanceStore, useDisplayedBalance } from "../app/balances";
 import { invalidateAccountReads } from "../app/queries";
 import type { ReceiptLinkState } from "../app/receiptState";
 import { useFreezeReason } from "../app/runStatus";
@@ -124,7 +124,7 @@ export const TopUpPage = () => {
           }}
           renderSent={(sent, id) => {
             const linkState: ReceiptLinkState = { knownSent: true, receipt: sent.receipt };
-            const newBalance = sent.balanceAfter ?? shown.balance;
+            const newBalance = newBalanceAfter(sent.balanceAfter, sent.receipt.created_at, shown);
             return (
               <InlineAlert
                 variant="success"

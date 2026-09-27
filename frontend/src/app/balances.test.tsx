@@ -114,3 +114,15 @@ describe("useDisplayedBalance", () => {
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("paused"));
   });
 });
+
+test("a malformed balance or updated_at is never stored, so it cannot outlive the error (review #1)", () => {
+  const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const store = createBalanceStore();
+  store.record("a", { balance: "12abc", updatedAt: T2 });
+  store.record("b", { balance: "1.0000", updatedAt: "later" });
+  expect(store.get("a")).toBeUndefined();
+  expect(store.get("b")).toBeUndefined();
+  store.record("a", { balance: "5.0000", updatedAt: T1 });
+  expect(store.get("a")?.balance).toBe("5.0000");
+  expect(logged).toHaveBeenCalledTimes(2);
+});

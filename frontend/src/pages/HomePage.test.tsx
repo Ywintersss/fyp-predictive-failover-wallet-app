@@ -63,3 +63,16 @@ test("a malformed balance hits the route error boundary and the shell stays usab
   expect(screen.getByRole("link", { name: "Wallet" })).toBeInTheDocument();
   expect(screen.getAllByRole("link", { name: "Activity" })[0]).toBeInTheDocument();
 });
+
+test("after a malformed balance, a healthy API brings the balance back on the next route (review #1)", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const account = createMockDb().getAccount(FIXTURE_IDS.aisyah, "replica");
+  let broken = true;
+  const { router } = renderApp({
+    overrides: [http.get("*/api/query/accounts/:id", () => (broken ? HttpResponse.json({ ...account, balance: "12abc" }) : undefined))],
+  });
+  expect(await screen.findByRole("heading", { name: "This page stopped working." })).toBeInTheDocument();
+  broken = false;
+  await router.navigate("/topup");
+  expect(await screen.findByText("Balance RM 1,250.00")).toBeInTheDocument();
+});

@@ -181,3 +181,36 @@ test("a malformed balance hits the route error boundary (CC-040)", async () => {
   expect(await screen.findByRole("heading", { name: "This page stopped working." })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Wallet" })).toBeInTheDocument();
 });
+
+test("a committed transfer with a malformed balance in the response still shows Transfer sent (review #1)", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const db = createMockDb();
+  const malformedBalance = http.post("*/api/transfers", async ({ request }) => {
+    const result = db.transfer(await request.json());
+    if (!result.ok) return HttpResponse.json(errorBody(result.code, result.message), { status: result.status });
+    return HttpResponse.json({ ...result.body, from_balance_after: "12abc" }, { status: result.status });
+  });
+  renderApp({ path: "/send", db, overrides: [malformedBalance] });
+  fireEvent.click(within(await fillAndReview()).getByRole("button", { name: SEND }));
+  expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  // The malformed value is never shown; the healthy Q2 refetch then supplies the real new balance.
+  expect(await screen.findByText("New balance RM 1,000.00")).toBeInTheDocument();
+  expect(db.getAccount(FIXTURE_IDS.aisyah, "primary")?.balance).toBe("1000.0000");
+});
+
+test("after Check status finds the transfer, a pre-write balance is never shown as the new balance (review #3)", async () => {
+  const db = createMockDb();
+  // The server commits, then the connection drops before the response arrives.
+  const commitThenDrop = http.post("*/api/transfers", async ({ request }) => {
+    db.transfer(await request.json());
+    return HttpResponse.error();
+  });
+  renderApp({ path: "/send", db, scenario: "replica-lag", overrides: [commitThenDrop] });
+  fireEvent.click(within(await fillAndReview()).getByRole("button", { name: SEND }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(screen.queryByText("New balance RM 1,250.00")).not.toBeInTheDocument();
+  expect(screen.getByText("New balance unavailable.")).toBeInTheDocument();
+});

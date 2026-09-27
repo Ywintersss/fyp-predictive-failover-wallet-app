@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
 import { createMockDb } from "../mocks/db";
 import { FIXTURE_IDS } from "../mocks/fixtures";
@@ -81,4 +82,20 @@ test("run-active: Review is disabled with the reason and nothing but L1 is reque
   expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
   expect(requests.every((entry) => entry === "GET /api/loadgen/status")).toBe(true);
+});
+
+test("after Check status finds the top-up, a pre-write balance is never shown as the new balance (review #3)", async () => {
+  const db = createMockDb();
+  const commitThenDrop = http.post("*/api/topups", async ({ request }) => {
+    db.topup(await request.json());
+    return HttpResponse.error();
+  });
+  renderApp({ path: "/topup", db, scenario: "replica-lag", overrides: [commitThenDrop] });
+  fireEvent.click(within(await fillAndReview()).getByRole("button", { name: ADD }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Top-up added")).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  expect(screen.queryByText("New balance RM 1,250.00")).not.toBeInTheDocument();
+  expect(screen.getByText("New balance unavailable.")).toBeInTheDocument();
 });
