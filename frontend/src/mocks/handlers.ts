@@ -1,6 +1,7 @@
-import { http, HttpResponse, type HttpHandler, type JsonBodyType } from "msw";
+import { delay, http, HttpResponse, type HttpHandler, type JsonBodyType } from "msw";
 import type { components } from "../api/schema";
 import type { DbResult, ErrorCode, MockDb } from "./db";
+import type { Scenario } from "./scenarios";
 
 type Schemas = components["schemas"];
 
@@ -10,6 +11,12 @@ type Resolver = Parameters<typeof http.all>[1];
 type Params = Record<string, string | readonly string[] | undefined>;
 
 const SERVICES: readonly Schemas["ServiceName"][] = ["account", "transaction", "query", "notification"];
+/** The slow scenario's delay: 4s, under the 5s UI timeout (SCREENS.md 2.3). */
+export const SLOW_MS = 4000;
+const WRITES: ReadonlySet<RouteId> = new Set<RouteId>(["A1", "T1", "T2", "N3"]);
+const RUN_MS = 10 * 60_000;
+
+export type HandlerOptions = { scenario?: () => Scenario; slowMs?: number };
 let requestCounter = 0;
 
 export const errorBody = (code: ErrorCode, message: string): Schemas["ErrorEnvelope"] => {
@@ -44,9 +51,22 @@ const readJson = async (request: Request): Promise<unknown> => {
   }
 };
 
-export const createHandlers = (db: MockDb): HttpHandler[] => {
-  // Task 2 replaces this with the scenario layer. Until then every route answers normally.
-  const route = (_id: RouteId, resolver: Resolver): Resolver => resolver;
+export const createHandlers = (db: MockDb, { scenario = () => "normal", slowMs = SLOW_MS }: HandlerOptions = {}): HttpHandler[] => {
+  /** Scenario layer (CC-042). Runs before every resolver; L1 is exempt from the failure scenarios. */
+  const route =
+    (id: RouteId, resolver: Resolver): Resolver =>
+    async (info) => {
+      const current = scenario();
+      db.setReplicaPaused(current === "replica-lag");
+      if (id !== "L1") {
+        if (current === "slow") await delay(slowMs);
+        if (current === "timeout") await delay("infinite");
+        if (current === "network-error") return HttpResponse.error();
+        if (current === "db-unavailable" && WRITES.has(id)) return errorResponse(503, "DB_UNAVAILABLE", "The database is unavailable.");
+        if (current === "upstream-unavailable" && id === "T1") return errorResponse(503, "UPSTREAM_UNAVAILABLE", "The account check could not run.");
+      }
+      return resolver(info);
+    };
   const badLimit = () => errorResponse(422, "VALIDATION_ERROR", "limit is out of range.");
 
   return [
@@ -136,7 +156,16 @@ export const createHandlers = (db: MockDb): HttpHandler[] => {
     ),
     http.get(
       "*/api/loadgen/status",
-      route("L1", () => HttpResponse.json<Schemas["LoadgenStatus"]>({ state: "idle", run_id: null, ends_at: null, checked_at: new Date().toISOString() })),
+      route("L1", () => {
+        const now = Date.now();
+        const running = scenario() === "run-active";
+        return HttpResponse.json<Schemas["LoadgenStatus"]>({
+          state: running ? "running" : "idle",
+          run_id: running ? "run-mock-001" : null,
+          ends_at: running ? new Date(now + RUN_MS).toISOString() : null,
+          checked_at: new Date(now).toISOString(),
+        });
+      }),
     ),
     http.get(
       "*/api/status/:service",
