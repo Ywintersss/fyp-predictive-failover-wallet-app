@@ -17,6 +17,7 @@ export const queryKeys = {
   recipients: (accountId: string) => ["recipients", accountId] as const,
   transaction: (id: string) => ["transaction", id] as const,
   transactionPrimary: (id: string) => ["transaction-primary", id] as const,
+  notifications: (accountId: string, cursor: string | null) => ["notifications", accountId, "page", cursor] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -85,3 +86,11 @@ export const readTransaction = (api: ApiClient, id: string) =>
  */
 export const readTransactionPrimary = (api: ApiClient, id: string) =>
   runRead({ method: "GET", path: `/api/transactions/${id}` }, () => api.GET("/api/transactions/{transaction_id}", { params: { path: { transaction_id: id } } }));
+
+/** N2: one page of notifications for the account, newest first. */
+export const readNotifications = (api: ApiClient, accountId: string, cursor: string | null) => {
+  const query = { account_id: accountId, limit: 20, ...(cursor ? { cursor } : {}) };
+  return runRead({ method: "GET", path: `/api/notifications?${new URLSearchParams({ ...query, limit: "20" }).toString()}` }, () =>
+    api.GET("/api/notifications", { params: { query } }),
+  );
+};
