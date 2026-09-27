@@ -1,7 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight, Ban, CircleHelp, CircleX, Plus, type LucideIcon } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Ban, CircleCheck, CircleHelp, CircleX, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "../../lib/cn";
 
-export type StatusKind = "sent" | "received" | "topup" | "failed" | "unknown" | "not_sent";
+export type StatusKind = "sent" | "received" | "topup" | "failed" | "unknown" | "not_sent" | "completed";
 
 const STATUS: Record<StatusKind, { label: string; icon: LucideIcon; classes: string }> = {
   sent: { label: "Sent", icon: ArrowUpRight, classes: "bg-muted text-fg" },
@@ -10,6 +10,7 @@ const STATUS: Record<StatusKind, { label: string; icon: LucideIcon; classes: str
   failed: { label: "Failed", icon: CircleX, classes: "bg-danger-bg text-danger-fg" },
   unknown: { label: "Unknown", icon: CircleHelp, classes: "bg-warning-bg text-warning-fg" },
   not_sent: { label: "Not sent", icon: Ban, classes: "bg-muted text-fg" },
+  completed: { label: "Completed", icon: CircleCheck, classes: "bg-success-bg text-success-fg" },
 };
 
 /** Icon plus word, never colour alone (DESIGN.md 7.4 and 10.3). */

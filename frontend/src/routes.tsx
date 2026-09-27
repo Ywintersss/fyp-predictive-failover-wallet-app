@@ -7,6 +7,7 @@ import { HomePage } from "./pages/HomePage";
 import { SendPage } from "./pages/SendPage";
 import { TopUpPage } from "./pages/TopUpPage";
 import { ActivityPage } from "./pages/ActivityPage";
+import { ReceiptPage } from "./pages/ReceiptPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenAccountPage } from "./pages/OpenAccountPage";
 
@@ -27,6 +28,7 @@ export const routes: RouteObject[] = [
           { path: "send", element: <RequireAccount><SendPage /></RequireAccount> },
           { path: "topup", element: <RequireAccount><TopUpPage /></RequireAccount> },
           { path: "activity", element: <RequireAccount><ActivityPage /></RequireAccount> },
+          { path: "activity/:id", element: <RequireAccount><ReceiptPage /></RequireAccount> },
           { path: "accounts/new", element: <OpenAccountPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

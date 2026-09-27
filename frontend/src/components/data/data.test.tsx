@@ -18,6 +18,7 @@ test.each([
   ["failed", "Failed"],
   ["unknown", "Unknown"],
   ["not_sent", "Not sent"],
+  ["completed", "Completed"],
 ] as const)("StatusBadge %s shows an icon and the word %s", (kind, word) => {
   const { container } = render(<StatusBadge kind={kind} />);
   expect(screen.getByText(word)).toBeInTheDocument();

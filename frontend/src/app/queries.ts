@@ -16,6 +16,7 @@ export const queryKeys = {
   summary: (accountId: string, month: string) => ["summary", accountId, month] as const,
   recipients: (accountId: string) => ["recipients", accountId] as const,
   transaction: (id: string) => ["transaction", id] as const,
+  transactionPrimary: (id: string) => ["transaction-primary", id] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -77,3 +78,10 @@ export const readTransaction = (api: ApiClient, id: string) =>
   runRead({ method: "GET", path: `/api/query/transactions/${id}` }, () =>
     api.GET("/api/query/transactions/{transaction_id}", { params: { path: { transaction_id: id } } }),
   );
+
+/**
+ * T3 as a read, for a receipt of an unknown session attempt (SCREENS.md 4.5). It asks the
+ * primary, because a lagging replica would wrongly say "not found" (SCREENS.md 2.1.2).
+ */
+export const readTransactionPrimary = (api: ApiClient, id: string) =>
+  runRead({ method: "GET", path: `/api/transactions/${id}` }, () => api.GET("/api/transactions/{transaction_id}", { params: { path: { transaction_id: id } } }));
