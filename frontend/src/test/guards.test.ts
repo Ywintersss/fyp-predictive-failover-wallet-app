@@ -55,3 +55,8 @@ test("reads go through useWalletQuery so the read freeze cannot be skipped (CC-0
   const allowed = new Set(["app/useWalletQuery.ts", "app/runStatus.tsx"]);
   expect(offenders(/\buseQuery\(/, (path) => allowed.has(path) || path.endsWith(".test.ts") || path.endsWith(".test.tsx"))).toEqual([]);
 });
+
+test("MSW is imported only by the mocks and the tests, so app code cannot depend on it", () => {
+  const allowed = (path: string) => path.startsWith("mocks/") || path.startsWith("test/") || /\.test\.tsx?$/.test(path);
+  expect(offenders(/from ["']msw/, allowed)).toEqual([]);
+});
