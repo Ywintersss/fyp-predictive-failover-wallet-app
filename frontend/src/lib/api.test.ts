@@ -1,6 +1,6 @@
 // @vitest-environment node
-import { describe, expect, test } from "vitest";
-import { ERROR_CODES, classify, createApiClient, isErrorEnvelope, runRequest, type ErrorCode, type RawResult } from "./api";
+import { describe, expect, test, vi } from "vitest";
+import { ERROR_CODES, classify, createApiClient, isErrorEnvelope, logRequest, runRequest, type ErrorCode, type RawResult } from "./api";
 
 const envelope = (code: ErrorCode) => ({
   error: { code, message: "m", retryable: false, request_id: "req-1" },
@@ -141,5 +141,43 @@ describe("runRequest with the real openapi-fetch client", () => {
       return json(503, envelope("DB_UNAVAILABLE"));
     });
     expect(calls).toBe(1);
+  });
+});
+
+describe("request log (SCREENS.md 2.3)", () => {
+  const debug = {
+    method: "POST",
+    path: "/api/transfers",
+    status: null,
+    kind: "timeout" as const,
+    code: null,
+    requestId: null,
+    transactionId: "7f1c2b3a-4d5e-4f60-8a71-b2c3d4e5f607",
+    elapsedMs: 5001,
+    startedAtUtc: "2026-09-26T10:00:00.000Z",
+  };
+
+  test("debug mode logs one collapsed group per request", () => {
+    const group = vi.spyOn(console, "groupCollapsed").mockImplementation(() => undefined);
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const end = vi.spyOn(console, "groupEnd").mockImplementation(() => undefined);
+    logRequest(debug, true);
+    expect(group).toHaveBeenCalledWith("[api] POST /api/transfers no response (5001 ms)");
+    expect(log).toHaveBeenCalledWith("[api]", debug);
+    expect(end).toHaveBeenCalledOnce();
+  });
+
+  test("nothing is logged when debug is off", () => {
+    const group = vi.spyOn(console, "groupCollapsed").mockImplementation(() => undefined);
+    logRequest(debug, false);
+    expect(group).not.toHaveBeenCalled();
+  });
+
+  test("runRequest logs the request it ran", async () => {
+    const group = vi.spyOn(console, "groupCollapsed").mockImplementation(() => undefined);
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "groupEnd").mockImplementation(() => undefined);
+    await runRequest({ method: "GET", path: "/api/loadgen/status" }, async () => ({ data: {}, response: new Response(null, { status: 200 }) }));
+    expect(group).toHaveBeenCalledWith(expect.stringMatching(/^\[api\] GET \/api\/loadgen\/status 200 \(\d+ ms\)$/));
   });
 });

@@ -8,5 +8,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}", "*.test.ts"],
     restoreMocks: true,
+    // Request logs (SCREENS.md 2.3) are on in dev builds; keep them out of test output.
+    onConsoleLog: (log) => (log.startsWith("[api]") ? false : undefined),
   },
 });

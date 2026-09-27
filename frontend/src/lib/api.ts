@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "../api/schema";
+import { flags } from "../config";
 
 /** Fixed UI request timeout (brief rule 3). The server's own limits are shorter. */
 export const REQUEST_TIMEOUT_MS = 5000;
@@ -122,6 +123,14 @@ export type RequestDebug = {
 
 type FetchResult<T> = { data?: T; error?: unknown; response: Response };
 
+/** SCREENS.md 2.3: every request is logged with console.groupCollapsed in debug mode. */
+export const logRequest = (debug: RequestDebug, enabled: boolean = flags.debug): void => {
+  if (!enabled) return;
+  console.groupCollapsed(`[api] ${debug.method} ${debug.path} ${debug.status ?? "no response"} (${debug.elapsedMs} ms)`);
+  console.log("[api]", debug);
+  console.groupEnd();
+};
+
 /** Runs one request, classifies it and records the debug fields of SCREENS.md 2.3. */
 export const runRequest = async <T>(
   meta: { method: string; path: string; transactionId?: string },
@@ -150,5 +159,6 @@ export const runRequest = async <T>(
     elapsedMs: Math.round(performance.now() - start),
     startedAtUtc: startedAt.toISOString(),
   };
+  logRequest(debug);
   return { outcome, data: outcome.state === "sent" ? data : undefined, debug };
 };
