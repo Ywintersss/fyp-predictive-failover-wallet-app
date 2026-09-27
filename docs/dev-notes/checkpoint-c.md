@@ -48,3 +48,10 @@
 - **Alternatives:** One commit for all routes (rejected: too large to review).
 - **Affects:** `frontend/src/pages/*`, `frontend/src/lib/months.ts`, `frontend/src/app/receiptState.ts`
 - **Needs review:** No
+
+### CC-048 · Decision · Phase C · 2026-09-27
+- **What:** Open account sends A1 with a client-generated `id` (G4). The ID is kept while the owner name stays the same, so pressing "Open account" again after "Status unknown" repeats the same request, and the idempotency rule stops a second account. A changed name gets a new ID. A success needs the returned `id` to match (CC-045). The unknown state reads "Status unknown" with "Check the account list before opening another." (SCREENS.md 4.7), plus the account ID.
+- **Why:** SCREENS.md 4.7 and G4 add the client ID but do not say when a new one is made.
+- **Alternatives:** A new ID on every press (rejected: a timeout followed by a second press could open two accounts, which is exactly what G4 prevents).
+- **Affects:** `frontend/src/pages/OpenAccountPage.tsx`
+- **Needs review:** No
