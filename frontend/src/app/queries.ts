@@ -15,6 +15,7 @@ export const queryKeys = {
   history: (accountId: string, filter: "all" | "in" | "out", cursor: string | null, limit: number) => ["history", accountId, filter, cursor, limit] as const,
   summary: (accountId: string, month: string) => ["summary", accountId, month] as const,
   recipients: (accountId: string) => ["recipients", accountId] as const,
+  transaction: (id: string) => ["transaction", id] as const,
 };
 
 /** A2 on the primary: does this account exist? */
@@ -70,3 +71,9 @@ export const readRecipients = (api: ApiClient, accountId: string) =>
 export const invalidateAccountReads = async (queryClient: QueryClient, accountId: string): Promise<void> => {
   await Promise.all(["balance", "history", "summary", "recipients", "notifications"].map((prefix) => queryClient.invalidateQueries({ queryKey: [prefix, accountId] })));
 };
+
+/** Q4: one transaction from the replica (search, receipt). */
+export const readTransaction = (api: ApiClient, id: string) =>
+  runRead({ method: "GET", path: `/api/query/transactions/${id}` }, () =>
+    api.GET("/api/query/transactions/{transaction_id}", { params: { path: { transaction_id: id } } }),
+  );

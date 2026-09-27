@@ -7,7 +7,7 @@ export const inputClasses =
 
 export type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
   /** Never "number": money uses AmountInput (DESIGN.md 13.3). */
-  type?: "text" | "search" | "email";
+  type?: "text" | "search" | "email" | "date";
 };
 
 export const TextInput = ({ className, type = "text", ...rest }: TextInputProps) => (

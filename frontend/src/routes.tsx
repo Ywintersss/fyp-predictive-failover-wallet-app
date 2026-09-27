@@ -6,6 +6,7 @@ import { Shell } from "./app/Shell";
 import { HomePage } from "./pages/HomePage";
 import { SendPage } from "./pages/SendPage";
 import { TopUpPage } from "./pages/TopUpPage";
+import { ActivityPage } from "./pages/ActivityPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenAccountPage } from "./pages/OpenAccountPage";
 
@@ -25,6 +26,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <RequireAccount><HomePage /></RequireAccount> },
           { path: "send", element: <RequireAccount><SendPage /></RequireAccount> },
           { path: "topup", element: <RequireAccount><TopUpPage /></RequireAccount> },
+          { path: "activity", element: <RequireAccount><ActivityPage /></RequireAccount> },
           { path: "accounts/new", element: <OpenAccountPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
