@@ -1,9 +1,9 @@
 # Implementation notes
 
 ## Current state
-- Phase: C planning. The Phase C plan is written and waiting for approval.
+- Phase: C in progress
 - Last checkpoint: B (2026-09-26), approved and tagged `checkpoint-b`
-- Waiting on the user: approval of the Phase C plan
+- Waiting on the user: nothing
 - Open review items: none
 
 ## Entries
@@ -14,3 +14,4 @@ Entries are kept in one file per checkpoint. Numbering continues across files an
 |---|---|---|
 | A: contract | [checkpoint-a.md](checkpoint-a.md) | CC-001 to CC-029, Checkpoint A report and addendum |
 | B: frontend foundation | [checkpoint-b.md](checkpoint-b.md) | CC-030 to CC-040, Checkpoint B report and addendum |
+| C: screens | [checkpoint-c.md](checkpoint-c.md) | CC-041 onwards |

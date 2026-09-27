@@ -1,10 +1,21 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterAll, afterEach, beforeAll } from "vitest";
+import { resetRequestLog, server } from "./server";
 
+// An unexpected request fails the test: nothing may reach the network, and the read-freeze
+// tests depend on knowing every request.
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  server.resetHandlers();
+  resetRequestLog();
+  if (typeof window !== "undefined") {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  }
 });
+afterAll(() => server.close());
 
 // Test-only stand-ins for browser APIs jsdom 30 does not implement (CC-031).
 if (typeof window !== "undefined") {
