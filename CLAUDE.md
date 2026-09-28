@@ -15,6 +15,14 @@ Prototype wallet for a final year project on proactive database failover. The br
 9. **Prose in docs has no em dashes** and avoids filler. Plain sentences, short paragraphs.
 10. **One commit per numbered step**, with a message that names the phase and step, for example `phase-b/4: add tokens.css and Tailwind mapping`.
 
+## Layout
+
+- `contract/`: Python package. Pydantic models, stub FastAPI app, generated `openapi.json`. See `contract/CLAUDE.md`.
+- `frontend/`: React 19 + Vite + TanStack Query. Types generated from `contract/openapi.json`. See `frontend/CLAUDE.md`.
+- `docs/`: brief and dev notes. `services/` in the brief's layout does not exist yet.
+
+A contract change flows one way: edit models, then `uv run python scripts/export_openapi.py` in `contract/`, then `npm run gen:api` in `frontend/`. Commit both generated files with the change.
+
 ## Environment
 
 - Python commands use `python`, not `python3`. Python tooling runs through `uv`.
