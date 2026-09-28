@@ -104,3 +104,87 @@
 - **Alternatives:** A separate scenario for primary reads (rejected: `db-unavailable` means the primary is down, which covers both).
 - **Affects:** `frontend/src/mocks/handlers.ts`, `frontend/src/mocks/scenarios.ts`
 - **Needs review:** No
+
+### CC-056 · Spec change request · Phase C · 2026-09-28
+- **What:** Bring SCREENS.md in line with CC-045 and CC-050. (1) Section 2.2, row 1: "What came back" becomes "201, or 200 for an idempotent repeat, with the same `id` that was sent". (2) Section 2.3, debug block item 3 becomes "Error kind: timeout, network, envelope code, unparseable body, or id mismatch. For an id mismatch the block also shows the sent ID and the returned ID." (3) Optionally, a sentence under 2.2: "IDs are compared without regard to case."
+- **Why:** Review of Checkpoint C, point 1. The code already follows this rule; the spec still counts any 200 or 201 as sent.
+- **Alternatives:** Leave the rule documented only in the notes (rejected at review).
+- **Affects:** `frontend/SCREENS.md` 2.2 and 2.3. No code change once approved.
+- **Needs review:** Yes
+
+### CC-057 · Spec change request · Phase C · 2026-09-28
+- **What:** Split the 409 row in SCREENS.md 2.2 into two rows. (1) "409 `IDEMPOTENCY_CONFLICT` on an ID that was never carried": `failed`, danger alert, "This transfer ID was already used for a different payment. Start a new transfer." (2) "409 `IDEMPOTENCY_CONFLICT` on a carried ID (after Not sent)": `failed`, warning alert titled "Not sent", "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.", with "Check status" (T3 on that ID). Top-ups use the same rows with their own nouns ("Start a new top-up"; "so this top-up was not added. Check status to see what was added.").
+- **Why:** Review of Checkpoint C, point 3, built as CC-052.
+- **Alternatives:** None considered at review.
+- **Affects:** `frontend/SCREENS.md` 2.2. No code change once approved.
+- **Needs review:** Yes
+
+### CC-058 · Spec change request · Phase C · 2026-09-28
+- **What:** In the SCREENS.md 2.3 scenario table, the `db-unavailable` row becomes "Writes, A2 and T3 return 503 `DB_UNAVAILABLE`".
+- **Why:** CC-055 extends the scenario to the two primary reads, as the review asked, so the table no longer matches the mock. Raised so the spec and the code agree.
+- **Alternatives:** Leave the table as is and rely on CC-055 (rejected: the table is what a reader of the spec checks the mock against).
+- **Affects:** `frontend/SCREENS.md` 2.3. No code change once approved.
+- **Needs review:** Yes
+
+## Checkpoint C report · 2026-09-28
+1. **Built:**
+   - **Routes:** all nine SCREENS.md routes run against MSW mocks: Home, Send, Top up, Activity, Receipt, Notifications, Open account, Status, and Not found with the route error boundary. The shell has the header, navigation, account switcher with Find by ID, notification bell, theme toggle, run-lock banner and connection-lost banner.
+   - **Mock layer:** a mock database with a primary and a replica copy, and the eight SCREENS.md 2.3 scenarios behind a dev toolbar (CC-041, CC-042, CC-055).
+   - **Read freeze:** while L1 reports a run, or before L1 first answers, nothing but L1 is requested. Reads are gated in `useWalletQuery`. Every other request lives in a reviewed module that checks the freeze, and guard tests enforce both (CC-044, CC-054).
+   - **Outcome model:** one state machine for `/send` and `/topup` covers sent, rejected, failed, unknown, checking and not sent. It carries the ID after Not sent (CC-046). Send again from the session list reuses that ID (CC-049). A 409 on a carried ID offers Check status (CC-052). A success counts only when the returned ID matches, ignoring case (CC-045, CC-050).
+   - **Balances:** read-your-writes by `updated_at`. A malformed balance is never stored.
+   - **Reviews:** a fresh final review found 0 critical and 3 important issues, all fixed test-first. Your review of the first report gave seven points, all applied test-first (CC-050 to CC-055).
+2. **Acceptance:**
+   - `npm run build`: pass.
+   - `npm run typecheck`: pass.
+   - `npm test`: 48 files, 512 tests, all pass.
+   - Phase B searches: `guards.test.ts` runs them on every test run (raw hex, `dark:`, `type="number"`, `parseFloat(`, `Number(`, colliding size utilities, exact pins), plus the `useQuery` guard, the MSW import guard and the direct-request guard. All pass. A scan for unary `+` finds nothing.
+   - Bundle: neither MSW nor the `/dev/components` page is in the production bundle. The dev toolbar's code is, but it only renders when `VITE_API_MOCK=true` (deferred minor below).
+   - Scenario walkthrough: `npm run dev:mock` in a real browser (Playwright, Chromium), with a fresh mock database and Aisyah active each time. All eight scenarios on Home, Send and Top up. Results are in the table below.
+   - Keyboard-only pass through `/send`: pass. Tab order is: recent recipient chips, Choose an account, Paste an account ID, Amount, Reference, Review. Enter on a chip picks it. `12.5` becomes `12.50` on Tab. Enter on Review opens the dialog. Escape closes it and focus returns to Review. Enter reopens it, and Enter on "Send RM 12.50" shows Transfer sent. Two minor focus findings are listed below.
+   - Themes: full-page screenshots of all nine routes in light and dark, at 1280px wide, in `.playwright-mcp/checkpoint-c/` (untracked). All look correct. None of the nine routes scrolls sideways at 1280px or 375px.
+
+   What each scenario shows (CC_KICKOFF.md 8.2):
+
+   | Scenario | Home | `/send` (RM 250.00 to Daniel Tan) | `/topup` (RM 500.00) |
+   |---|---|---|---|
+   | `normal` | Name, balance RM 1,250.00, this month's totals, recent activity | "Transfer sent", "RM 250.00 to Daniel Tan.", "New balance RM 1,000.00", View receipt, Send another | "Top-up added", "RM 500.00 added.", "New balance RM 1,750.00", View receipt |
+   | `slow` | Skeletons for about 4s, then the same as normal | "Sending RM 250.00" with a spinner, then sent after 4.4s | "Adding RM 500.00", then added after 4.4s |
+   | `timeout` | After 5s: "Balance unavailable", "Can't load this month's totals.", "Can't load recent activity.", and the connection-lost banner | After 5.4s: "Status unknown", the neutral unknown text, the transaction ID, Check status. Checking after switching back to normal shows "Not sent" with Send again and Edit details | Same as Send, with "Top up again" |
+   | `db-unavailable` | Balance, totals and activity load from the replica. The connection-lost banner shows and the owner name is missing, because the saved-account check (A2) now fails with 503 while the account is kept (CC-055) | "Transfer failed", "No money moved.", the transaction ID, Start a new transfer | "Top-up failed", "No money moved.", Start a new top-up |
+   | `upstream-unavailable` | Same as normal | "Transfer failed", "No money moved. The account check couldn't run." | "Top-up added": T2 never calls the Account Service (CC-026) |
+   | `network-error` | At once: "Balance unavailable", both "Can't load" messages, the connection-lost banner | "Status unknown" with Check status; after a check under normal, "Not sent" with Send again | Same, with "Top up again" |
+   | `replica-lag` | Same as normal (no write yet) | "New balance RM 1,000.00". After Send another, the form shows "Balance RM 1,000.00" although the replica still says 1,250.00 | "New balance RM 1,750.00", then "Balance RM 1,750.00" |
+   | `run-active` | Run-lock banner with the end time. Balance, totals and activity read "Paused during experiment run". Send money and Top up are disabled with "Paused while an experiment run is in progress." | Run-lock banner, Review disabled with the reason, and over 6s the only request is `GET /api/loadgen/status` | Same as Send |
+
+   Unit tests cover the cases the toolbar cannot show: a committed write whose response is lost, a 409 on a carried ID, Check status under `db-unavailable`, and a failing L1 read as idle.
+3. **Needs review:**
+   - No open deviation candidates. You approved CC-045 and CC-049 (CC-050, CC-051). CC-052 and CC-053 touch the write path in the same way CC-049 does: they change what the UI shows after a 409 and which ID a resend carries, not when or how often a request is sent. You directed both, so they are logged as decisions.
+   - Spec change requests: CC-056 (a success needs the same ID; `id_mismatch` in the debug block), CC-057 (the 409 on a carried ID), CC-058 (the `db-unavailable` row).
+4. **Open questions:**
+   - Open account has the same 409 problem as point 3 of your review. After CC-053, a 409 on a carried account ID most likely means the first attempt opened the account under the original name. The copy still says "This account ID was already used. Open the account again.", which invites a second account. Should it get the CC-052 treatment? It would need a check through A2, since A1 has no T3.
+   - Nothing else blocks the next phase.
+5. **Differs from the brief:**
+   - Step 8 went in as one commit per route, `phase-c/8a` to `phase-c/8h` (CC-047). Route 4.9 was built with the shell (CC-043).
+   - Review fixes are in extra `phase-c/review` and `phase-c/review-2` commits. The second pass is one commit for seven points, because one test file holds tests for several points.
+   - L1 is exempt from `slow`, `timeout` and `network-error` (CC-042), and `db-unavailable` also covers A2 and T3 (CC-055, CC-058).
+   - Test-level rulings: a test-only popover stand-in in `setup.ts`, because jsdom cannot open popovers. The shell tests were written before the shell. Two test typos in the plan were fixed. The session-list test waits for L1's first answer. A flaky polling test now waits for the page to unmount.
+6. **Next phase needs:** approval of this checkpoint and decisions on CC-056, CC-057 and CC-058, plus an answer on the Open account 409 question. The real services and the local Patroni stack get their own brief (CC_KICKOFF.md 8.2).
+
+**Deferred minor findings:**
+- From the final review:
+  - The in-flight write test does not assert that the controls stay disabled after the run lock starts.
+  - On page 2 or later of Notifications, "Mark all as read" covers only that page.
+  - Pagination on Activity and Notifications is not disabled during a run.
+  - A receipt that finds nothing for an unknown session attempt does not mark it "Not sent".
+  - If `sessionStorage` throws, the session list warns on every render.
+  - A slow A2 lookup for a pasted ID can overwrite a recipient chosen after it started.
+  - "Not sent" entries cannot be dismissed.
+  - A stored balance with a malformed time never updates (mostly closed by the malformed-balance fix).
+- From the walkthrough:
+  - The review dialog opens with focus on "Copy Account ID", not on the Send button.
+  - After an outcome replaces the form, focus falls back to the page body. The alert is still announced.
+  - At 375px the Activity table scrolls inside its container, so Type and Amount start off-screen.
+  - Seeded mock accounts carry the seed time as `updated_at`, older than their seeded history, so Home reads "As of 30 Jul 2026".
+  - While Check status runs after a carried 409, the panel briefly shows "Status unknown".
+  - The dev toolbar's code is in the production bundle. It never renders there, because `flags.mock` is read at runtime rather than removed at build time.
