@@ -281,3 +281,12 @@ Review decisions applied:
 - The review dialog focus stays deferred, with the rule to focus its heading when fixed (CC-068). The seed rule for `updated_at` goes into the services brief (CC-069). The other deferred minors stay as listed in the report. The "Status unknown" flash after a carried 409 is gone (CC-061).
 
 Acceptance rerun: `npm test` 526 passed (48 files), `npm run typecheck` clean, `npm run build` succeeds, and MSW is not in the production bundle. Each new test failed before its change. The fix that reads the top-up amount from T3 was also checked with a mutation that takes the amount from the form: the test failed, then passed once the mutation was reverted. Tagged `checkpoint-c` on main.
+
+### CC-070 · Decision · Phase C · 2026-09-28
+- **What:** CC-063 approved with three edits and applied to SCREENS.md 4.7. (1) The unknown outcome's first line is now "Status unknown. Check status before opening another account.", since the Check status button now answers the question. The page copy changed to match, test-first. (2) The last sentence is now "After 'Status unknown', the ID is kept through name edits until the account is confirmed opened, by A1 or by Check status." The code already did this: during a carry a 409 keeps the ID, and only A1 success or a Check status 200 ends it. (3) New: "'Account opened' after Check status shows the owner name from the A2 response, never from the form." The code already did this. A new test edits the name in the form before Check status and expects the name from A2. A mutation that takes the name from the form fails it, and the test passes again once the mutation is reverted.
+- **Why:** Review of CC-063. The account version of the CC-061 rule for T3.
+- **Alternatives:** None.
+- **Affects:** `frontend/SCREENS.md` 4.7, `frontend/src/pages/OpenAccountPage.tsx` (copy), `frontend/src/pages/OpenAccountPage.test.tsx`
+- **Needs review:** No
+
+Phase C closed on 2026-09-28. The services work waits for its own brief.

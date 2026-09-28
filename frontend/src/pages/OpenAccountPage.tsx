@@ -26,7 +26,7 @@ type Result =
   | { state: "unknown"; id: string; debug: RequestDebug; title: string; message: string }
   | { state: "not_opened"; id: string };
 
-const UNKNOWN = { title: "Status unknown", message: "Check the account list before opening another." };
+const UNKNOWN = { title: "Status unknown", message: "Check status before opening another account." };
 /** CC-062: a 409 on a carried ID most likely means the first attempt opened the account. */
 const CARRIED_CONFLICT = {
   title: "Not opened",

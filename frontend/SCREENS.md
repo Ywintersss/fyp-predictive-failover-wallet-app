@@ -308,13 +308,13 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 
 **Purpose:** create an account to use in the wallet.
 
-**Data:** A1.
+**Data:** A1, and A2 on the primary for Check status.
 
 **Form:** owner name (required, max 80 characters), currency select showing MYR and disabled, with helper "Other currencies aren't available yet." Button "Open account".
 
 **After success:** "Account opened" with the ID and a copy button, and two actions: "Use this account" (sets it active and goes to `/`) and "Top up" (sets it active and goes to `/topup`).
 
-**Timeout:** "Status unknown. Check the account list before opening another." See gap G4 in Section 5.
+**Unknown outcome:** a timeout, a dropped connection or an unreadable response shows "Status unknown. Check status before opening another account." with "Check status". A 409 on a carried ID shows "Not opened. An earlier attempt with this ID opened the account after all, so this one was not opened. Check status to see the account." with "Check status". Check status calls A2 on the primary with the same ID: 200 shows "Account opened" for that account; 404 shows "Not opened. The service has no record of this account, so it was not opened. You can open it again." and the next attempt reuses the ID; anything else stays unknown with "Still can't reach the service. Check again in a moment." Check status is disabled during a run. "Account opened" after Check status shows the owner name from the A2 response, never from the form. After "Status unknown", the ID is kept through name edits until the account is confirmed opened, by A1 or by Check status. See gap G4 in Section 5.
 
 ### 4.8 `/status` System status
 

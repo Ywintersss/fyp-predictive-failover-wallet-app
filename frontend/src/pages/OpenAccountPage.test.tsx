@@ -65,7 +65,7 @@ test("a timeout shows Status unknown, and pressing again reuses the same ID so o
   setScenario("timeout");
   await open("Farah Aziz");
   expect(await screen.findByText("Status unknown")).toBeInTheDocument();
-  expect(screen.getByText("Check the account list before opening another.")).toBeInTheDocument();
+  expect(screen.getByText("Check status before opening another account.")).toBeInTheDocument();
   setScenario("normal");
   fireEvent.click(screen.getByRole("button", { name: "Open account" }));
   expect(await screen.findByText("Account opened")).toBeInTheDocument();
@@ -247,4 +247,23 @@ test("when Account opened replaces the form, focus moves to its heading (CC-067)
   await open("Farah Aziz");
   await screen.findByText("Account opened");
   await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Account opened$/));
+});
+
+test("Account opened after Check status shows the owner name from A2, never from the form (CC-070)", async () => {
+  const ids: string[] = [];
+  const db = createMockDb();
+  const { setScenario } = renderApp({ path: "/accounts/new", db, overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  // The first attempt commits late under the original name; the form now holds an edited one.
+  expect(db.createAccount({ id: ids[0], owner_name: "Farah Aziz", currency: "MYR" })).toMatchObject({ ok: true });
+  fireEvent.change(screen.getByLabelText("Owner name"), { target: { value: "Farah binti Aziz" } });
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  const alert = screen.getByRole("alert");
+  expect(within(alert).getByText(/Farah Aziz/)).toBeInTheDocument();
+  expect(within(alert).queryByText(/binti/)).not.toBeInTheDocument();
 });
