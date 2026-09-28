@@ -1,9 +1,10 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { ReceiptLinkState } from "../app/receiptState";
 import { createMockDb } from "../mocks/db";
 import { FIXTURE_IDS } from "../mocks/fixtures";
-import { upsertAttempt } from "../outcome/sessionAttempts";
+import { NOT_SENT_MESSAGE } from "../outcome/messages";
+import { readAttempts, upsertAttempt } from "../outcome/sessionAttempts";
 import { renderApp } from "../test/renderApp";
 
 const SEEDED_RECEIVED = "00000000-0000-4000-8000-000000000001";
@@ -83,4 +84,30 @@ test("an unknown session attempt is looked up with T3 on the primary, never the 
   expect(within(amount.closest("dl") as HTMLElement).getByText("Rent")).toBeInTheDocument();
   expect(requests).toContain(`GET /api/transactions/${NEW_ID}`);
   expect(requests).not.toContain(`GET /api/query/transactions/${NEW_ID}`);
+});
+
+const unknownAttempt = (): Parameters<typeof upsertAttempt>[1] => ({
+  id: NEW_ID,
+  kind: "transfer",
+  amount: "250.00",
+  counterpartyName: "Daniel Tan",
+  counterpartyId: FIXTURE_IDS.daniel,
+  reference: null,
+  state: "unknown",
+  message: "m",
+  at: "2026-09-26T10:00:00.000Z",
+});
+
+test("a T3 404 for an unknown session attempt marks it Not sent, as Check status does (CC-065)", async () => {
+  upsertAttempt(FIXTURE_IDS.aisyah, unknownAttempt());
+  renderApp({ path: `/activity/${NEW_ID}` });
+  await waitFor(() => expect(readAttempts(FIXTURE_IDS.aisyah)).toMatchObject([{ id: NEW_ID, state: "not_sent", message: NOT_SENT_MESSAGE.transfer }]));
+  expect(await screen.findByText("No transaction with that ID.")).toBeInTheDocument();
+});
+
+test("a T3 failure other than 404 leaves the session attempt unknown (CC-065)", async () => {
+  upsertAttempt(FIXTURE_IDS.aisyah, unknownAttempt());
+  renderApp({ path: `/activity/${NEW_ID}`, scenario: "db-unavailable" });
+  expect(await screen.findByText("Can't load this receipt")).toBeInTheDocument();
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toMatchObject([{ id: NEW_ID, state: "unknown" }]);
 });

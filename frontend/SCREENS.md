@@ -120,6 +120,7 @@ editing -> reviewing -> submitting -> sent
 3. `not_sent` means T3 returned 404. The user can send again, and the new attempt reuses the same ID, so a late commit of the first attempt cannot cause a double payment.
 4. If T3 itself fails, the state stays `unknown` with "Still can't reach the service. Check again in a moment."
 5. Checking is manual. There is no automatic polling of T3.
+6. A 409 `IDEMPOTENCY_CONFLICT` on a carried ID (one reused after `not_sent`) enters `unknown`, not `failed`, with the title "Not sent" and its own message (Section 2.2). The earlier attempt with that ID probably committed, so money may have moved.
 
 ### 2.2 Classification
 
@@ -127,10 +128,11 @@ This table is the same in dev and prod. Only the amount of detail shown differs 
 
 | What came back | State | UI |
 |---|---|---|
-| 201, or 200 for an idempotent repeat | `sent` | Success alert, new balance, receipt link |
+| 201, or 200 for an idempotent repeat, with the same `id` that was sent | `sent` | Success alert, new balance, receipt link |
 | 422 `VALIDATION_ERROR`, `SAME_ACCOUNT`, `CURRENCY_MISMATCH`, `INSUFFICIENT_FUNDS` | `rejected` | Field errors on the form |
 | 404 `ACCOUNT_NOT_FOUND` | `rejected` | Field error on the recipient |
-| 409 `IDEMPOTENCY_CONFLICT` | `failed` | Danger alert. "This transfer ID was already used for a different payment. Start a new transfer." |
+| 409 `IDEMPOTENCY_CONFLICT` on an ID that was never carried | `failed` | Danger alert. "This transfer ID was already used for a different payment. Start a new transfer." |
+| 409 `IDEMPOTENCY_CONFLICT` on a carried ID (after `not_sent`) | `unknown` | Warning alert titled "Not sent". "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid." with "Check status" |
 | 503 `DB_UNAVAILABLE` | `failed` | "Transfer failed. No money moved." |
 | 503 `UPSTREAM_UNAVAILABLE` | `failed` | "Transfer failed. No money moved. The account check couldn't run." |
 | Timeout (`AbortError` / `TimeoutError`) | `unknown` | Unknown-outcome state with "Check status" |
@@ -138,6 +140,10 @@ This table is the same in dev and prod. Only the amount of detail shown differs 
 | Any other status, or a body without the error envelope | `unknown` | Unknown-outcome state with "Check status" |
 
 The last three rows matter most. A connection can drop after the server committed the transfer, so "no response" never means "no money moved".
+
+IDs are compared without regard to case.
+
+Top-ups use the same rows with their own nouns: "Start a new top-up", and for a carried ID "so this top-up was not added. Check status to see what was added."
 
 ### 2.3 Dev and prod mode
 
@@ -154,7 +160,7 @@ Debug block (a `<details>` element under every failed, unknown and rejected outc
 
 1. Method and path.
 2. HTTP status, or "no response".
-3. Error kind: timeout, network, envelope code, or unparseable body.
+3. Error kind: timeout, network, envelope code, unparseable body, or id mismatch. For an id mismatch the block also shows the sent ID and the returned ID.
 4. `request_id` from the envelope, when present.
 5. Transaction ID.
 6. Elapsed time in milliseconds.
@@ -170,7 +176,7 @@ Mock scenario switcher (dev toolbar, MSW only), saved in `sessionStorage`:
 | `normal` | Correct responses |
 | `slow` | 4 second delay, still under the timeout |
 | `timeout` | Never responds, so the 5 second timeout fires |
-| `db-unavailable` | Writes return 503 `DB_UNAVAILABLE` |
+| `db-unavailable` | Writes, A2 and T3 return 503 `DB_UNAVAILABLE` |
 | `upstream-unavailable` | Transfers return 503 `UPSTREAM_UNAVAILABLE` |
 | `network-error` | Requests fail with a network error |
 | `replica-lag` | Q reads return data with an older `updated_at` |
@@ -186,6 +192,7 @@ Rejected attempts write nothing on the server, so the UI keeps its own list.
 2. `/activity` shows them in a "This session" section above the history.
 3. An unknown attempt keeps its "Check status" action there, so a reload does not lose it.
 4. When a check resolves an attempt to `sent`, it leaves the list and appears in normal history.
+5. `not_sent` attempts stay in the list with that status.
 
 ---
 

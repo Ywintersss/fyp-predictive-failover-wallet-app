@@ -38,7 +38,7 @@ test("failed: danger alert, No money moved, the transaction ID, debug detail and
 
 test("unknown: the cause-neutral message and Check status, never Send again", () => {
   const onCheck = vi.fn();
-  renderPanel({ status: "unknown", draft, id: ID, debug, message: null, carriedId: null }, { onCheck });
+  renderPanel({ status: "unknown", draft, id: ID, debug, title: null, message: null, carriedId: null }, { onCheck });
   expect(screen.getByText(UNKNOWN_MESSAGE)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Send again" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Check status" }));
@@ -46,12 +46,12 @@ test("unknown: the cause-neutral message and Check status, never Send again", ()
 });
 
 test("unknown after a failed check says so", () => {
-  renderPanel({ status: "unknown", draft, id: ID, debug, message: STILL_UNREACHABLE, carriedId: null });
+  renderPanel({ status: "unknown", draft, id: ID, debug, title: null, message: STILL_UNREACHABLE, carriedId: null });
   expect(screen.getByText(STILL_UNREACHABLE)).toBeInTheDocument();
 });
 
 test("checking shows Check status as loading", () => {
-  renderPanel({ status: "checking", draft, id: ID, debug, carriedId: null });
+  renderPanel({ status: "checking", draft, id: ID, debug, title: null, message: null, carriedId: null });
   expect(screen.getByRole("button", { name: "Check status" })).toHaveAttribute("aria-busy", "true");
 });
 

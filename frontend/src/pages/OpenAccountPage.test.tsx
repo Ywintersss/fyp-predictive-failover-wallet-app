@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { http } from "msw";
-import { expect, test } from "vitest";
+import { http, HttpResponse } from "msw";
+import { expect, test, vi } from "vitest";
 import { ACTIVE_ACCOUNT_KEY } from "../app/activeAccount";
 import { createMockDb } from "../mocks/db";
+import { errorBody } from "../mocks/handlers";
 import { renderApp } from "../test/renderApp";
 
 const recordAccountIds = (ids: string[]) =>
@@ -88,7 +89,7 @@ test("after Status unknown the ID is kept through a name edit (CC-053)", async (
   expect(db.getAccount(ids[0] ?? "", "primary")?.owner_name).toBe("Farah binti Aziz");
 });
 
-test("a 409 on the carried ID ends the carry: the next attempt gets a fresh ID (CC-053)", async () => {
+test("a 409 on the carried ID says the earlier attempt opened the account; Check status shows it (CC-062)", async () => {
   const ids: string[] = [];
   const db = createMockDb();
   const { setScenario } = renderApp({ path: "/accounts/new", db, overrides: [recordAccountIds(ids)] });
@@ -100,12 +101,100 @@ test("a 409 on the carried ID ends the carry: the next attempt gets a fresh ID (
   // The first attempt commits late with the original name, so the renamed resend is a 409.
   expect(db.createAccount({ id: ids[0], owner_name: "Farah Aziz", currency: "MYR" })).toMatchObject({ ok: true });
   await open("Farah binti Aziz");
-  expect(await screen.findByText("Account not opened")).toBeInTheDocument();
+  expect(
+    await screen.findByText("An earlier attempt with this ID opened the account after all, so this one was not opened. Check status to see the account."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Not opened")).toBeInTheDocument();
+  expect(screen.queryByText("Account not opened")).not.toBeInTheDocument();
   expect(ids[1]).toBe(ids[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(within(screen.getByRole("alert")).getByText(/Farah Aziz/)).toBeInTheDocument();
+});
+
+test("a 409 on an ID that was never carried keeps Account not opened, and the next attempt gets a fresh ID", async () => {
+  const ids: string[] = [];
+  let conflicts = 1;
+  const conflictOnce = http.post("*/api/accounts", () => {
+    if (conflicts === 0) return undefined;
+    conflicts -= 1;
+    return HttpResponse.json(errorBody("IDEMPOTENCY_CONFLICT", "x"), { status: 409 });
+  });
+  renderApp({ path: "/accounts/new", overrides: [recordAccountIds(ids), conflictOnce] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  await open("Farah Aziz");
+  expect(await screen.findByText("Account not opened")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check status" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Open account" }));
   expect(await screen.findByText("Account opened")).toBeInTheDocument();
-  expect(ids).toHaveLength(3);
-  expect(ids[2]).not.toBe(ids[0]);
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).not.toBe(ids[0]);
+});
+
+test("Status unknown offers Check status: a committed account shows Account opened (CC-062)", async () => {
+  const db = createMockDb();
+  const ids: string[] = [];
+  // The server commits, then the connection drops before the response arrives.
+  const commitThenDrop = http.post("*/api/accounts", async ({ request }) => {
+    const body: unknown = await request.json();
+    if (typeof body === "object" && body !== null && "id" in body) ids.push(String(body.id));
+    db.createAccount(body);
+    return HttpResponse.error();
+  });
+  renderApp({ path: "/accounts/new", db, overrides: [commitThenDrop] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(within(screen.getByRole("alert")).getByText(/Farah Aziz/)).toBeInTheDocument();
+  expect(db.getAccount(ids[0] ?? "", "primary")?.owner_name).toBe("Farah Aziz");
+});
+
+test("Check status that finds nothing shows Not opened and keeps the ID carried (CC-062)", async () => {
+  const ids: string[] = [];
+  const { setScenario } = renderApp({ path: "/accounts/new", overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Not opened")).toBeInTheDocument();
+  expect(screen.queryByText("Status unknown")).not.toBeInTheDocument();
+  await open("Farah binti Aziz");
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+});
+
+test("Check status that cannot reach the primary stays unknown (CC-062)", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const { setScenario } = renderApp({ path: "/accounts/new" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("db-unavailable");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Still can't reach the service. Check again in a moment.")).toBeInTheDocument();
+  expect(screen.getByText("Status unknown")).toBeInTheDocument();
+});
+
+test("Check status on Open account follows the read freeze (CC-062)", async () => {
+  const { setScenario, requests } = renderApp({ path: "/accounts/new", intervals: { runStatusMs: 50 } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("run-active");
+  expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
+  const check = screen.getByRole("button", { name: "Check status" });
+  expect(check).toBeDisabled();
+  const before = requests.length;
+  fireEvent.click(check);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(requests.slice(before).filter((entry) => entry !== "GET /api/loadgen/status")).toEqual([]);
 });
 
 test("without an unknown attempt, each press gets a fresh ID, even for the same name (CC-053)", async () => {
@@ -150,4 +239,12 @@ test("during a run Open account is disabled with the reason", async () => {
   renderApp({ path: "/accounts/new", scenario: "run-active" });
   expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open account" })).toBeDisabled();
+});
+
+test("when Account opened replaces the form, focus moves to its heading (CC-067)", async () => {
+  renderApp({ path: "/accounts/new" });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  await open("Farah Aziz");
+  await screen.findByText("Account opened");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Account opened$/));
 });

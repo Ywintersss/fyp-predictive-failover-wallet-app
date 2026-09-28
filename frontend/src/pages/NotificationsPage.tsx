@@ -113,6 +113,7 @@ export const NotificationsPage = () => {
       <Pagination
         hasPrevious={cursors.length > 1}
         hasNext={next !== null}
+        disabledReason={freezeReason ?? undefined}
         onPrevious={() => setCursors((stack) => stack.slice(0, -1))}
         onNext={() => {
           if (next !== null) setCursors((stack) => [...stack, next]);

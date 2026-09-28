@@ -20,6 +20,11 @@ export type InlineAlertProps = {
   announce?: boolean;
 };
 
+/** Moves focus to the first alert heading inside root, for an outcome that replaced a form (CC-067). */
+export const focusAlertTitle = (root: HTMLElement | null): void => {
+  root?.querySelector<HTMLElement>("[data-alert-title]")?.focus();
+};
+
 /** Tint background, icon plus heading plus body (DESIGN.md 10.5). */
 export const InlineAlert = ({ variant, title, children, actions, announce = false }: InlineAlertProps) => {
   const { icon: Icon, classes } = VARIANTS[variant];
@@ -27,7 +32,9 @@ export const InlineAlert = ({ variant, title, children, actions, announce = fals
     <div role={announce ? "alert" : undefined} className={cn("flex gap-sm rounded-lg p-md", classes)}>
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
       <div className="flex min-w-0 flex-col gap-xs">
-        <p className="text-label-lg">{title}</p>
+        <p data-alert-title tabIndex={-1} className="text-label-lg outline-none">
+          {title}
+        </p>
         {children ? <div className="text-body-md text-fg">{children}</div> : null}
         {actions ? <div className="flex flex-wrap gap-sm pt-xs">{actions}</div> : null}
       </div>

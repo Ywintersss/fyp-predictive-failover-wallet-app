@@ -34,3 +34,10 @@ test("Pagination has Previous and Next only, and disables the ends", () => {
   expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Next" })).toBeEnabled();
 });
+
+test("Pagination with a disabled reason disables both buttons and says why once (CC-066)", () => {
+  render(<Pagination hasPrevious hasNext onPrevious={vi.fn()} onNext={vi.fn()} disabledReason="Paused while an experiment run is in progress." />);
+  expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  expect(screen.getAllByText("Paused while an experiment run is in progress.")).toHaveLength(1);
+});

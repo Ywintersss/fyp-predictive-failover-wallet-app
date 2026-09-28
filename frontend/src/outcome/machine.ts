@@ -5,10 +5,12 @@ import { STILL_UNREACHABLE, type Failure, type Rejection } from "./messages";
  * SCREENS.md 2.1, shared by /send and /topup:
  *   editing -> reviewing -> submitting -> sent | rejected | failed | unknown
  *   unknown -> checking -> sent | not_sent | unknown
- *   failed (409 on a carried ID) -> checking (CC-052)
+ * A 409 on a carried ID enters unknown with its own title and message (CC-061).
  * carriedId: after "Not sent", every later attempt reuses that ID (CC-046).
  */
 type Carried = { carriedId: string | null };
+/** Unknown copy; null means the default. Kept while checking so the panel does not change. */
+type Shown = { title: string | null; message: string | null };
 export type OutcomeState<D, S> =
   | ({ status: "editing" } & Carried)
   | ({ status: "reviewing"; draft: D; id: string } & Carried)
@@ -16,8 +18,8 @@ export type OutcomeState<D, S> =
   | ({ status: "sent"; draft: D; id: string; sent: S } & Carried)
   | ({ status: "rejected"; draft: D; id: string; rejection: Rejection; debug: RequestDebug } & Carried)
   | ({ status: "failed"; draft: D; id: string; failure: Failure; debug: RequestDebug } & Carried)
-  | ({ status: "unknown"; draft: D; id: string; debug: RequestDebug; message: string | null } & Carried)
-  | ({ status: "checking"; draft: D; id: string; debug: RequestDebug } & Carried)
+  | ({ status: "unknown"; draft: D; id: string; debug: RequestDebug } & Shown & Carried)
+  | ({ status: "checking"; draft: D; id: string; debug: RequestDebug } & Shown & Carried)
   | ({ status: "not_sent"; draft: D; id: string } & Carried);
 
 export type OutcomeEvent<D, S> =
@@ -27,7 +29,7 @@ export type OutcomeEvent<D, S> =
   | { type: "sent"; sent: S }
   | { type: "rejected"; rejection: Rejection; debug: RequestDebug }
   | { type: "failed"; failure: Failure; debug: RequestDebug }
-  | { type: "unknown"; debug: RequestDebug }
+  | { type: "unknown"; debug: RequestDebug; title?: string; message?: string }
   | { type: "check" }
   | { type: "check_sent"; sent: S }
   | { type: "check_not_sent" }
@@ -71,19 +73,27 @@ export const outcomeReducer = <D, S>(state: OutcomeState<D, S>, event: OutcomeEv
       };
     case "unknown":
       return state.status === "submitting"
-        ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, message: null, carriedId: state.carriedId }
+        ? {
+            status: "unknown",
+            draft: state.draft,
+            id: state.id,
+            debug: event.debug,
+            title: event.title ?? null,
+            message: event.message ?? null,
+            carriedId: state.carriedId,
+          }
         : state;
-    case "check": {
-      const checkable = state.status === "unknown" || (state.status === "failed" && state.failure.checkable);
-      return checkable ? { status: "checking", draft: state.draft, id: state.id, debug: state.debug, carriedId: state.carriedId } : state;
-    }
+    case "check":
+      return state.status === "unknown"
+        ? { status: "checking", draft: state.draft, id: state.id, debug: state.debug, title: state.title, message: state.message, carriedId: state.carriedId }
+        : state;
     case "check_sent":
       return state.status === "checking" ? { status: "sent", draft: state.draft, id: state.id, sent: event.sent, carriedId: null } : state;
     case "check_not_sent":
       return state.status === "checking" ? { status: "not_sent", draft: state.draft, id: state.id, carriedId: state.id } : state;
     case "check_unknown":
       return state.status === "checking"
-        ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, message: STILL_UNREACHABLE, carriedId: state.carriedId }
+        ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, title: state.title, message: STILL_UNREACHABLE, carriedId: state.carriedId }
         : state;
     case "edit":
       return state.status === "rejected" ? { status: "editing", carriedId: state.carriedId } : state;

@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useFreezeReason } from "../app/runStatus";
 import { Button } from "../components/actions/Button";
 import { IdText } from "../components/data/IdText";
 import { DebugDetails } from "../components/failover/DebugDetails";
 import { UnknownOutcome } from "../components/failover/UnknownOutcome";
-import { InlineAlert } from "../components/feedback/InlineAlert";
+import { focusAlertTitle, InlineAlert } from "../components/feedback/InlineAlert";
 import type { RequestDebug } from "../lib/api";
 import type { OutcomeState } from "./machine";
 import { NOT_SENT_MESSAGE, type MoneyKind, type Rejection } from "./messages";
@@ -31,31 +31,28 @@ export type OutcomePanelProps<D, S> = {
 /** The outcome shown on the page after the review dialog closes (SCREENS.md 2.2). */
 export const OutcomePanel = <D, S>({ kind, state, onCheck, onReset, onSendAgain, renderSent }: OutcomePanelProps<D, S>) => {
   const freezeReason = useFreezeReason();
+  const panelRef = useRef<HTMLDivElement>(null);
+  // CC-067: the form (and the focused control) is gone, so focus lands on the outcome heading.
+  // While a check runs, focus stays on the Check status button.
+  useEffect(() => {
+    if (state.status !== "checking") focusAlertTitle(panelRef.current);
+  }, [state.status]);
+  return <div ref={panelRef}>{panelContent({ kind, state, onCheck, onReset, onSendAgain, renderSent, freezeReason })}</div>;
+};
+
+const panelContent = <D, S>({
+  kind,
+  state,
+  onCheck,
+  onReset,
+  onSendAgain,
+  renderSent,
+  freezeReason,
+}: OutcomePanelProps<D, S> & { freezeReason: string | null }): ReactNode => {
   switch (state.status) {
     case "sent":
       return <>{renderSent(state.sent, state.id)}</>;
     case "failed":
-      if (state.failure.checkable) {
-        // CC-052: the earlier attempt went through; T3 shows what was paid. No "Start a new" here.
-        return (
-          <div className="flex flex-col gap-sm">
-            <InlineAlert
-              variant="warning"
-              title={state.failure.title}
-              announce
-              actions={
-                <Button onClick={onCheck} disabled={freezeReason !== null} disabledReason={freezeReason ?? undefined}>
-                  Check status
-                </Button>
-              }
-            >
-              <p>{state.failure.message}</p>
-              <TransactionIdLine id={state.id} />
-            </InlineAlert>
-            <DebugDetails debug={state.debug} />
-          </div>
-        );
-      }
       return (
         <div className="flex flex-col gap-sm">
           <InlineAlert
@@ -81,7 +78,8 @@ export const OutcomePanel = <D, S>({ kind, state, onCheck, onReset, onSendAgain,
           transactionId={state.id}
           onCheckStatus={onCheck}
           checking={state.status === "checking"}
-          message={state.status === "unknown" ? (state.message ?? undefined) : undefined}
+          title={state.title ?? undefined}
+          message={state.message ?? undefined}
           disabledReason={freezeReason ?? undefined}
           detail={<DebugDetails debug={state.debug} />}
         />

@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { expect, test } from "vitest";
 import { createMockDb } from "../mocks/db";
@@ -94,6 +94,8 @@ test("a 409 on a carried top-up ID says the earlier attempt went through, and Ch
   expect(ids[1]).toBe(ids[0]);
   fireEvent.click(screen.getByRole("button", { name: "Check status" }));
   expect(await screen.findByText("Top-up added")).toBeInTheDocument();
+  // From T3, never from the edited form (RM 600.00).
+  expect(screen.getByText(/^RM.500\.00 added\.$/)).toBeInTheDocument();
 });
 
 test("replica-lag: the balance keeps the value from the top-up response", async () => {
@@ -126,4 +128,11 @@ test("after Check status finds the top-up, a pre-write balance is never shown as
   await new Promise((resolve) => setTimeout(resolve, 150));
   expect(screen.queryByText("New balance RM 1,250.00")).not.toBeInTheDocument();
   expect(screen.getByText("New balance unavailable.")).toBeInTheDocument();
+});
+
+test("when Top-up added replaces the form, focus moves to its heading (CC-067)", async () => {
+  renderApp({ path: "/topup" });
+  fireEvent.click(within(await fillAndReview()).getByRole("button", { name: ADD }));
+  await screen.findByText("Top-up added");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Top-up added$/));
 });

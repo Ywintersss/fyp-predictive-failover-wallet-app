@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import { useRequiredAccount } from "../app/activeAccount";
 import { useApi } from "../app/ApiContext";
@@ -18,7 +18,8 @@ import { PageHeader } from "../components/layout/PageHeader";
 import type { Transaction } from "../lib/api";
 import { isUuid } from "../lib/ids";
 import { ReadError } from "../lib/reads";
-import { useSessionAttempts } from "../outcome/sessionAttempts";
+import { NOT_SENT_MESSAGE } from "../outcome/messages";
+import { upsertAttempt, useSessionAttempts } from "../outcome/sessionAttempts";
 
 const NOT_FOUND = "No transaction with that ID.";
 
@@ -67,7 +68,8 @@ export const ReceiptPage = () => {
   const valid = isUuid(id);
   const linkState = isReceiptLinkState(location.state) ? location.state : null;
   const fromState = linkState?.receipt?.id === id ? linkState.receipt : undefined;
-  const unknownAttempt = attempts.some((attempt) => attempt.id === id && attempt.state === "unknown");
+  const attempt = attempts.find((item) => item.id === id && item.state === "unknown");
+  const unknownAttempt = attempt !== undefined;
 
   const replica = useWalletQuery({ queryKey: queryKeys.transaction(id), queryFn: () => readTransaction(api, id), enabled: valid && !fromState && !unknownAttempt });
   const primary = useWalletQuery({
@@ -76,6 +78,13 @@ export const ReceiptPage = () => {
     enabled: valid && !fromState && unknownAttempt,
   });
   const source = unknownAttempt ? primary : replica;
+
+  // CC-065: a T3 404 proves the attempt never committed, as Check status does, so the session
+  // list marks it Not sent and its Send again carries the ID. Other failures prove nothing.
+  const primaryNotFound = primary.error instanceof ReadError && primary.error.status === 404;
+  useEffect(() => {
+    if (attempt && primaryNotFound) upsertAttempt(accountId, { ...attempt, state: "not_sent", message: NOT_SENT_MESSAGE[attempt.kind] });
+  }, [accountId, attempt, primaryNotFound]);
   const transaction = fromState ?? source.data;
   const notFound = source.error instanceof ReadError && source.error.status === 404;
 

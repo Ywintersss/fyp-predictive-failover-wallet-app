@@ -3,7 +3,7 @@ import { useApi } from "../app/ApiContext";
 import { useFrozen } from "../app/runStatus";
 import { runCheck, type Outcome, type RequestDebug, type Transaction } from "../lib/api";
 import { initialOutcome, outcomeReducer, type OutcomeEvent, type OutcomeState } from "./machine";
-import { failureFor, NOT_SENT_MESSAGE, rejectionFor, STILL_UNREACHABLE, UNKNOWN_MESSAGE, type MoneyKind } from "./messages";
+import { CARRIED_CONFLICT, CARRIED_CONFLICT_TITLE, failureFor, NOT_SENT_MESSAGE, rejectionFor, STILL_UNREACHABLE, UNKNOWN_MESSAGE, type MoneyKind } from "./messages";
 import { removeAttempt, upsertAttempt, type SessionAttempt } from "./sessionAttempts";
 
 export type RunResult<T> = { outcome: Outcome; data: T | undefined; debug: RequestDebug };
@@ -68,11 +68,15 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
       } else if (outcome.state === "rejected") {
         dispatch({ type: "rejected", rejection: rejectionFor(kind, outcome.code), debug });
       } else if (outcome.state === "failed") {
-        const failure = failureFor(kind, outcome.code, carriedId !== null);
-        dispatch({ type: "failed", failure, debug });
-        // A checkable 409 stays open in the session list, with Check status, until T3 finds it.
-        if (failure.checkable) remember(draft, id, "unknown", failure.message);
-        else remember(draft, id, "failed", `${failure.title}. ${failure.message}`);
+        if (outcome.code === "IDEMPOTENCY_CONFLICT" && carriedId !== null) {
+          // CC-061: the earlier attempt with this ID probably committed, so money moved: unknown, not failed.
+          dispatch({ type: "unknown", debug, title: CARRIED_CONFLICT_TITLE, message: CARRIED_CONFLICT[kind] });
+          remember(draft, id, "unknown", CARRIED_CONFLICT[kind]);
+        } else {
+          const failure = failureFor(kind, outcome.code);
+          dispatch({ type: "failed", failure, debug });
+          remember(draft, id, "failed", `${failure.title}. ${failure.message}`);
+        }
       } else {
         dispatch({ type: "unknown", debug });
         remember(draft, id, "unknown", UNKNOWN_MESSAGE);
@@ -88,8 +92,7 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
   };
 
   const check = async (): Promise<void> => {
-    const checkable = state.status === "unknown" || (state.status === "failed" && state.failure.checkable);
-    if (!checkable || inFlight.current || frozen) return;
+    if (state.status !== "unknown" || inFlight.current || frozen) return;
     inFlight.current = true;
     const { draft, id } = state;
     dispatch({ type: "check" });

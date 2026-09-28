@@ -188,3 +188,96 @@
   - Seeded mock accounts carry the seed time as `updated_at`, older than their seeded history, so Home reads "As of 30 Jul 2026".
   - While Check status runs after a carried 409, the panel briefly shows "Status unknown".
   - The dev toolbar's code is in the production bundle. It never renders there, because `flags.mock` is read at runtime rather than removed at build time.
+
+### CC-059 · Decision · Phase C · 2026-09-28
+- **What:** CC-056 approved at review, including the optional sentence "IDs are compared without regard to case." Applied to SCREENS.md: row 1 of 2.2, the new sentence under 2.2, and debug block item 3 in 2.3.
+- **Why:** Review of Checkpoint C, second round, point 1.
+- **Alternatives:** None.
+- **Affects:** `frontend/SCREENS.md` 2.2 and 2.3. No code change: CC-045 and CC-050 already do this.
+- **Needs review:** No
+
+### CC-060 · Decision · Phase C · 2026-09-28
+- **What:** CC-058 approved at review and applied: the `db-unavailable` row in SCREENS.md 2.3 now reads "Writes, A2 and T3 return 503 `DB_UNAVAILABLE`".
+- **Why:** Review of Checkpoint C, second round, point 2.
+- **Alternatives:** None.
+- **Affects:** `frontend/SCREENS.md` 2.3
+- **Needs review:** No
+
+### CC-061 · Decision · Phase C · 2026-09-28
+- **What:** CC-057 approved with one change, and CC-052 changed to match. A 409 `IDEMPOTENCY_CONFLICT` on a carried ID is now `unknown`, not `failed`, because money probably moved and `failed` means "no money moved" (SCREENS.md 2.1). It shows the CC-052 copy under the title "Not sent", and Check status uses the normal unknown -> checking path. The checkable-failure transition from CC-052 is removed, along with `Failure.checkable`. The unknown and checking states carry their own title and message, so the panel keeps "Not sent" while T3 runs: the "Status unknown" flash listed as a deferred minor is gone. A check that fails keeps the title and shows "Still can't reach the service. Check again in a moment." The ID stays carried. When the check returns `sent`, the sent view shows the amount and recipient from the T3 response, never from the form, since the form may hold edited details. Tests pin this for both transfers and top-ups. The page now agrees with the session list, which already stored the attempt as `unknown`. Applied to SCREENS.md: 2.1 item 6, the two 409 rows in 2.2 (the carried one with state `unknown`) plus the top-up nouns, and 2.4 item 5 (`not_sent` attempts stay in the list).
+- **Why:** Review of Checkpoint C, second round, point 3. Supersedes the state and transition parts of CC-052; its copy stands.
+- **Alternatives:** Keep a checkable `failed` state (rejected at review: `failed` promises no money moved).
+- **Affects:** `frontend/src/outcome/machine.ts`, `messages.ts`, `useMoneyRequest.ts`, `OutcomePanel.tsx`, `frontend/src/components/failover/UnknownOutcome.tsx` (optional `title`), `frontend/SCREENS.md` 2.1, 2.2 and 2.4
+- **Needs review:** No
+
+### CC-062 · Decision · Phase C · 2026-09-28
+- **What:** Open account gets the same treatment as transfers.
+  - "Status unknown" now offers Check status, which calls A2 on the primary with the carried ID. The button follows the read freeze.
+  - A2 200 for that ID shows "Account opened" for that account and ends the carry.
+  - A2 404 shows "Not opened" ("The service has no record of this account, so it was not opened. You can open it again.") and keeps the ID carried, so the next "Open account" reuses it.
+  - Any other failure stays unknown with "Still can't reach the service. Check again in a moment." A 200 for a different ID also stays unknown (CC-045).
+  - A 409 on a carried account ID is unknown, not failed. It is titled "Not opened", reads "An earlier attempt with this ID opened the account after all, so this one was not opened. Check status to see the account.", and offers the same Check status.
+  - A 409 on an ID that was never carried keeps "Account not opened", and the next attempt gets a fresh ID (CC-053).
+- **Why:** Review of Checkpoint C, second round, point 4, which answers the open question in the report. The SCREENS.md 4.7 wording is raised as CC-063.
+- **Alternatives:** Check through Q1, the account list (rejected: a lagging replica would report "not opened" for an account that exists).
+- **Affects:** `frontend/src/pages/OpenAccountPage.tsx`
+- **Needs review:** No
+
+### CC-063 · Spec change request · Phase C · 2026-09-28
+- **What:** Update SCREENS.md 4.7 to match CC-062. **Data:** "A1, and A2 on the primary for Check status." Replace **Timeout** with **Unknown outcome:** "A timeout, a dropped connection or an unreadable response shows 'Status unknown. Check the account list before opening another.' with 'Check status'. A 409 on a carried ID shows 'Not opened. An earlier attempt with this ID opened the account after all, so this one was not opened. Check status to see the account.' with 'Check status'. Check status calls A2 on the primary with the same ID: 200 shows 'Account opened' for that account; 404 shows 'Not opened. The service has no record of this account, so it was not opened. You can open it again.' and the next attempt reuses the ID; anything else stays unknown with 'Still can't reach the service. Check again in a moment.' Check status is disabled during a run. After 'Status unknown' the ID is kept through name edits until an attempt opens the account or gets a 409 on an ID that was never carried."
+- **Why:** Review of Checkpoint C, second round, point 4. 4.7 describes only the timeout case and has no Check status.
+- **Alternatives:** None.
+- **Affects:** `frontend/SCREENS.md` 4.7. No code change once approved.
+- **Needs review:** Yes
+
+### CC-064 · Decision · Phase C · 2026-09-28
+- **What:** A pasted-ID lookup on `/send` (A2 on blur) can no longer overwrite a newer choice. Each lookup takes a sequence number, and each chip or picker choice bumps a counter. A result that is not from the latest lookup is ignored. A result that arrives after a chip or picker choice updates the pasted field's note but never replaces the recipient. Tested under the `slow` scenario, and with an older lookup that answers last.
+- **Why:** Review of Checkpoint C, second round, point 5a. A deferred minor from the final review.
+- **Alternatives:** Abort the older request (rejected: `fetchQuery` shares the cached A2 query with Find by ID, and cancelling it would affect that caller).
+- **Affects:** `frontend/src/app/RecipientField.tsx`
+- **Needs review:** No
+
+### CC-065 · Decision · Phase C · 2026-09-28
+- **What:** When a receipt for an unknown session attempt gets 404 from T3, the attempt is marked Not sent with the same message Check status uses, so its "Send again" carries the ID (CC-049). A T3 failure other than 404 leaves it unknown.
+- **Why:** Review of Checkpoint C, second round, point 5b. A deferred minor from the final review.
+- **Alternatives:** None.
+- **Affects:** `frontend/src/pages/ReceiptPage.tsx`
+- **Needs review:** No
+
+### CC-066 · Decision · Phase C · 2026-09-28
+- **What:** Previous and Next on Activity and Notifications are disabled while frozen, with one "Paused while an experiment run is in progress." line under them. The page on screen stays visible instead of turning into a skeleton for a page that cannot load (SCREENS.md 1.6.3). `Pagination` gains an optional `disabledReason`.
+- **Why:** Review of Checkpoint C, second round, point 5c. A deferred minor from the final review.
+- **Alternatives:** None.
+- **Affects:** `frontend/src/components/layout/Pagination.tsx`, `frontend/src/pages/ActivityPage.tsx`, `frontend/src/pages/NotificationsPage.tsx`
+- **Needs review:** No
+
+### CC-067 · Decision · Phase C · 2026-09-28
+- **What:** When an outcome replaces the form, focus moves to the outcome heading. This covers every outcome on `/send` and `/topup`, and "Account opened" on `/accounts/new`. While Check status runs, focus stays on the button, and the new heading takes focus when the answer arrives. The `InlineAlert` title takes `tabIndex={-1}`, so script can focus it but Tab skips it, and it shows no focus ring.
+- **Why:** Review of Checkpoint C, second round, point 5d. Found in the Task 10 walkthrough: focus fell back to the page body.
+- **Alternatives:** Make the alert title an `h2` (rejected for now: it would change the heading outline of every page with an alert).
+- **Affects:** `frontend/src/components/feedback/InlineAlert.tsx` (`focusAlertTitle`), `frontend/src/outcome/OutcomePanel.tsx`, `frontend/src/pages/OpenAccountPage.tsx`
+- **Needs review:** No
+
+### CC-068 · Known issue · Phase C · 2026-09-28
+- **What:** The review dialog still opens with focus on its first focusable element ("Copy Account ID"). It stays deferred. When it is fixed, the initial focus goes to the dialog heading, never to the Send button, so a money action is never one Enter away.
+- **Why:** Review of Checkpoint C, second round, point 6.
+- **Alternatives:** Focus the Send button (rejected at review).
+- **Affects:** `frontend/src/components/disclosure/Dialog.tsx`, when fixed
+- **Needs review:** No
+
+### CC-069 · Known issue · Phase C · 2026-09-28
+- **What:** The mock seed gives each account the seed time as `updated_at`, which is older than its seeded history, so Home reads "As of 30 Jul 2026". It stays as is in the mock. Carried into the services brief: the real seed must set each account's `updated_at` no earlier than its latest seeded transaction.
+- **Why:** Review of Checkpoint C, second round, point 7. The other deferred minors stay in the notes as they are.
+- **Alternatives:** None.
+- **Affects:** `frontend/src/mocks/db.ts` (unchanged), and the services brief
+- **Needs review:** No
+
+### Checkpoint C addendum · 2026-09-28
+Review decisions applied:
+- CC-056 and CC-058 approved and applied to SCREENS.md (CC-059, CC-060).
+- CC-057 approved with a change: a 409 on a carried ID is `unknown` titled "Not sent", and the checkable failure is gone. Applied to the code and to SCREENS.md 2.1, 2.2 and 2.4 (CC-061).
+- Open account gets Check status through A2 on the primary (CC-062). Its SCREENS.md 4.7 wording is raised as CC-063.
+- Four deferred minors pulled into Phase C: stale pasted-ID lookups (CC-064), receipt 404 marks the attempt Not sent (CC-065), pagination disabled while frozen (CC-066), and focus on the outcome heading (CC-067).
+- The review dialog focus stays deferred, with the rule to focus its heading when fixed (CC-068). The seed rule for `updated_at` goes into the services brief (CC-069). The other deferred minors stay as listed in the report. The "Status unknown" flash after a carried 409 is gone (CC-061).
+
+Acceptance rerun: `npm test` 526 passed (48 files), `npm run typecheck` clean, `npm run build` succeeds, and MSW is not in the production bundle. Each new test failed before its change. The fix that reads the top-up amount from T3 was also checked with a mutation that takes the amount from the form: the test failed, then passed once the mutation was reverted. Tagged `checkpoint-c` on main.

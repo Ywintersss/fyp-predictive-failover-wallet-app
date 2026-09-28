@@ -85,6 +85,38 @@ test("a pasted ID is checked with A2 on blur", async () => {
   expect(await screen.findByText(/Sending to Ravi Kumar/)).toBeInTheDocument();
 });
 
+test("slow: a pasted-ID lookup never replaces a recipient chosen after it began (CC-064)", async () => {
+  renderApp({ path: "/send", scenario: "slow", slowMs: 300, timeoutMs: 2000 });
+  await screen.findByText("Balance RM 1,250.00", {}, { timeout: 2000 });
+  const input = screen.getByLabelText("Paste an account ID");
+  fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
+  fireEvent.blur(input);
+  // The A2 lookup for Ravi is still in flight when the person picks Daniel.
+  await chooseDaniel();
+  expect(await screen.findByText(/Sending to Daniel Tan/)).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(screen.getByText(/Sending to Daniel Tan/)).toBeInTheDocument();
+  expect(screen.queryByText(/Sending to Ravi Kumar/)).not.toBeInTheDocument();
+});
+
+test("only the latest pasted-ID lookup counts, even when an older one answers last (CC-064)", async () => {
+  // Ravi's lookup is slow; Mei Ling's, requested later, answers first.
+  const slowRavi = http.get(`*/api/accounts/${FIXTURE_IDS.ravi}`, async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return undefined;
+  });
+  renderApp({ path: "/send", timeoutMs: 2000, overrides: [slowRavi] });
+  await screen.findByText("Balance RM 1,250.00");
+  const input = screen.getByLabelText("Paste an account ID");
+  fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
+  fireEvent.blur(input);
+  fireEvent.change(input, { target: { value: FIXTURE_IDS.mei } });
+  fireEvent.blur(input);
+  expect(await screen.findByText(/Sending to Mei Ling Wong/)).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(screen.getByText(/Sending to Mei Ling Wong/)).toBeInTheDocument();
+});
+
 test("a server rejection lands on the field and the form stays", async () => {
   renderApp({
     path: "/send",
@@ -124,10 +156,10 @@ test("timeout: Status unknown, then Check status finds nothing, then Send again 
   expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
 });
 
-test("a 409 on a carried ID says the earlier attempt went through, and Check status shows what was paid (CC-052)", async () => {
+test("a 409 on a carried ID is unknown titled Not sent, and Check status shows what T3 says was paid (CC-052, CC-061)", async () => {
   const db = createMockDb();
   const ids: string[] = [];
-  const { setScenario } = renderApp({ path: "/send", db, overrides: [recordTransferIds(ids)] });
+  const { setScenario } = renderApp({ path: "/send", db, slowMs: 150, overrides: [recordTransferIds(ids)] });
   const dialog = await fillAndReview();
   setScenario("timeout");
   fireEvent.click(within(dialog).getByRole("button", { name: SEND }));
@@ -147,10 +179,18 @@ test("a 409 on a carried ID says the earlier attempt went through, and Check sta
   fireEvent.click(within(await screen.findByRole("dialog", { name: "Review transfer" })).getByRole("button", { name: /^Send RM.300\.00$/ }));
   expect(await screen.findByText("An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Start a new transfer" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Status unknown")).not.toBeInTheDocument();
   expect(ids[1]).toBe(first);
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toMatchObject([{ id: first, state: "unknown" }]);
 
+  // While T3 is in flight the panel keeps its title: no "Status unknown" flash.
+  setScenario("slow");
   fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByText("Not sent")).toBeInTheDocument();
+  expect(screen.queryByText("Status unknown")).not.toBeInTheDocument();
   expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  // The amount comes from T3, never from the edited form (RM 300.00).
   expect(screen.getByText(/^RM.250\.00 to Daniel Tan\.$/)).toBeInTheDocument();
   expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
 });
@@ -281,4 +321,21 @@ test("after Check status finds the transfer, a pre-write balance is never shown 
   await new Promise((resolve) => setTimeout(resolve, 150));
   expect(screen.queryByText("New balance RM 1,250.00")).not.toBeInTheDocument();
   expect(screen.getByText("New balance unavailable.")).toBeInTheDocument();
+});
+
+test("when an outcome replaces the form, focus moves to the outcome heading (CC-067)", async () => {
+  const { setScenario } = renderApp({ path: "/send" });
+  const dialog = await fillAndReview();
+  setScenario("timeout");
+  fireEvent.click(within(dialog).getByRole("button", { name: SEND }));
+  await screen.findByText("Status unknown");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Status unknown$/));
+  setScenario("normal");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  await screen.findByText("Not sent");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Not sent$/));
+  fireEvent.click(screen.getByRole("button", { name: "Send again" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Review transfer" })).getByRole("button", { name: SEND }));
+  await screen.findByText("Transfer sent");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Transfer sent$/));
 });

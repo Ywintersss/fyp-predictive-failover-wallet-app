@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import type { RequestDebug } from "../lib/api";
 import { initialOutcome, outcomeReducer, type OutcomeEvent, type OutcomeState } from "./machine";
-import { failureFor, rejectionFor, STILL_UNREACHABLE } from "./messages";
+import { CARRIED_CONFLICT, CARRIED_CONFLICT_TITLE, failureFor, rejectionFor, STILL_UNREACHABLE } from "./messages";
 
 type Draft = { amount: string };
 type Sent = { balance: string };
@@ -89,9 +89,11 @@ describe("the transfer ID", () => {
     expect(down).toMatchObject({ id: "id-1" });
   });
 
-  test("a 409 on a carried ID can be checked: the earlier attempt may have gone through (CC-052)", () => {
-    const conflict = run([review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "IDEMPOTENCY_CONFLICT", true), debug }], notSent);
-    expect(run([{ type: "check" }], conflict)).toMatchObject({ status: "checking", id: "id-1" });
+  test("a 409 on a carried ID is unknown with its own title and message, and keeps them while checking (CC-061)", () => {
+    const conflict = run([review(), { type: "submit" }, { type: "unknown", debug, title: CARRIED_CONFLICT_TITLE, message: CARRIED_CONFLICT.transfer }], notSent);
+    expect(conflict).toMatchObject({ status: "unknown", id: "id-1", carriedId: "id-1", title: "Not sent", message: CARRIED_CONFLICT.transfer });
+    expect(run([{ type: "check" }], conflict)).toMatchObject({ status: "checking", title: "Not sent", message: CARRIED_CONFLICT.transfer });
+    expect(run([{ type: "check" }, { type: "check_unknown", debug }], conflict)).toMatchObject({ status: "unknown", title: "Not sent", message: STILL_UNREACHABLE });
     expect(run([{ type: "check" }, { type: "check_sent", sent: { balance: "1.0000" } }], conflict)).toMatchObject({ status: "sent", id: "id-1", carriedId: null });
   });
 
@@ -108,8 +110,7 @@ describe("events that do not apply are ignored", () => {
     ["a result while reviewing", [review()], { type: "unknown", debug }],
     ["review while unknown: no Send again before a check", toUnknown, review("id-2")],
     ["reset while unknown", toUnknown, { type: "reset" }],
-    ["check after a 409 on a fresh ID", [review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "IDEMPOTENCY_CONFLICT"), debug }], { type: "check" }],
-    ["check after a 503", [review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "DB_UNAVAILABLE", true), debug }], { type: "check" }],
+    ["check after a failure: failed means no money moved (CC-061)", [review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "IDEMPOTENCY_CONFLICT"), debug }], { type: "check" }],
   ])("%s", (_name, before, event) => {
     const state = run(before);
     expect(outcomeReducer(state, event)).toBe(state);
@@ -123,19 +124,10 @@ describe("messages", () => {
     expect(failureFor("topup", "DB_UNAVAILABLE")).toMatchObject({ title: "Top-up failed", message: "No money moved." });
   });
 
-  test("a 409 on a carried ID says the earlier attempt went through (CC-052)", () => {
-    expect(failureFor("transfer", "IDEMPOTENCY_CONFLICT", true)).toMatchObject({
-      title: "Not sent",
-      message: "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.",
-      checkable: true,
-    });
-    expect(failureFor("topup", "IDEMPOTENCY_CONFLICT", true)).toMatchObject({
-      title: "Not sent",
-      message: "An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added.",
-      checkable: true,
-    });
-    expect(failureFor("transfer", "IDEMPOTENCY_CONFLICT", false).checkable).toBe(false);
-    expect(failureFor("transfer", "DB_UNAVAILABLE", true)).toMatchObject({ title: "Transfer failed", checkable: false });
+  test("a 409 on a carried ID says the earlier attempt went through (CC-052, CC-061)", () => {
+    expect(CARRIED_CONFLICT_TITLE).toBe("Not sent");
+    expect(CARRIED_CONFLICT.transfer).toBe("An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.");
+    expect(CARRIED_CONFLICT.topup).toBe("An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added.");
   });
 
   test("rejections point at the field that caused them", () => {

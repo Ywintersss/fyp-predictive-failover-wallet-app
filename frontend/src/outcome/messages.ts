@@ -4,8 +4,7 @@ import { AMOUNT_MESSAGES } from "../lib/money";
 export type MoneyKind = "transfer" | "topup";
 export type FieldName = "recipient" | "amount" | "reference";
 export type Rejection = { field: FieldName | null; message: string };
-/** checkable: a 409 on a carried ID, where the earlier attempt went through and T3 can show it (CC-052). */
-export type Failure = { code: ErrorCode; title: string; message: string; checkable: boolean };
+export type Failure = { code: ErrorCode; title: string; message: string };
 
 const NOUN: Record<MoneyKind, string> = { transfer: "Transfer", topup: "Top-up" };
 
@@ -22,29 +21,28 @@ export const NOT_SENT_MESSAGE: Record<MoneyKind, string> = {
   topup: "The service has no record of this top-up, so no money moved. You can top up again.",
 };
 
-/** CC-052: a 409 on a carried ID most likely means the first attempt committed late with its own details. */
-const CARRIED_CONFLICT: Record<MoneyKind, string> = {
+/**
+ * CC-052, CC-061: a 409 on a carried ID most likely means the first attempt committed late with
+ * its own details. Money probably moved, so it is unknown, never failed.
+ */
+export const CARRIED_CONFLICT_TITLE = "Not sent";
+export const CARRIED_CONFLICT: Record<MoneyKind, string> = {
   transfer: "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.",
   topup: "An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added.",
 };
 
-/**
- * SCREENS.md 2.2, failed rows. "No money moved" because the server said so for certain.
- * carried: the attempt reused the ID of an earlier Not sent attempt (CC-046, CC-049).
- */
-export const failureFor = (kind: MoneyKind, code: ErrorCode, carried = false): Failure => {
+/** SCREENS.md 2.2, failed rows. "No money moved" because the server said so for certain. */
+export const failureFor = (kind: MoneyKind, code: ErrorCode): Failure => {
   const title = `${NOUN[kind]} failed`;
   if (code === "IDEMPOTENCY_CONFLICT") {
-    // Critical: "Start a new transfer" here would invite a second payment on top of the late first one.
-    if (carried) return { code, title: "Not sent", message: CARRIED_CONFLICT[kind], checkable: true };
     const message =
       kind === "transfer"
         ? "This transfer ID was already used for a different payment. Start a new transfer."
         : "This top-up ID was already used for a different top-up. Start a new top-up.";
-    return { code, title, message, checkable: false };
+    return { code, title, message };
   }
-  if (code === "UPSTREAM_UNAVAILABLE") return { code, title, message: "No money moved. The account check couldn't run.", checkable: false };
-  return { code, title, message: "No money moved.", checkable: false };
+  if (code === "UPSTREAM_UNAVAILABLE") return { code, title, message: "No money moved. The account check couldn't run." };
+  return { code, title, message: "No money moved." };
 };
 
 /** SCREENS.md 2.2, rejected rows: errors land on the field that caused them. */

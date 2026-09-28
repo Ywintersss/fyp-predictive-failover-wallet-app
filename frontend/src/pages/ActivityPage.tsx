@@ -36,6 +36,7 @@ type Filter = (typeof FILTERS)[number];
 const HistoryPanel = ({ accountId, filter }: { accountId: string; filter: Filter }) => {
   const api = useApi();
   const { running } = useRunStatus();
+  const freezeReason = useFreezeReason();
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const cursor = cursors[cursors.length - 1] ?? null;
   const page = useWalletQuery({
@@ -59,6 +60,7 @@ const HistoryPanel = ({ accountId, filter }: { accountId: string; filter: Filter
       <Pagination
         hasPrevious={cursors.length > 1}
         hasNext={next !== null}
+        disabledReason={freezeReason ?? undefined}
         onPrevious={() => setCursors((stack) => stack.slice(0, -1))}
         onNext={() => {
           if (next !== null) setCursors((stack) => [...stack, next]);

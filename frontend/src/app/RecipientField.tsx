@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { IdText } from "../components/data/IdText";
 import { AccountPicker } from "../components/forms/AccountPicker";
 import { Field } from "../components/forms/Field";
@@ -31,6 +31,14 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
   const errorId = useId();
   const [pasted, setPasted] = useState("");
   const [pasteNote, setPasteNote] = useState<{ error?: string; helper?: string }>({});
+  // CC-064: each lookup and each chip or picker choice bumps a counter, so a slow A2 answer can
+  // tell that it is stale (a newer lookup) or superseded (a choice made after it began).
+  const lookupSeq = useRef(0);
+  const choiceSeq = useRef(0);
+  const choose = (recipient: Recipient) => {
+    choiceSeq.current += 1;
+    onChange(recipient);
+  };
 
   const recent = useWalletQuery({ queryKey: queryKeys.recipients(accountId), queryFn: () => readRecipients(api, accountId) });
   const accounts = useWalletQuery({ queryKey: queryKeys.accounts(), queryFn: () => readAccounts(api) });
@@ -40,22 +48,28 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
   const checkPasted = async () => {
     // No lookups during a run (SCREENS.md 1.6, CC-054): the field is disabled and a blur does nothing.
     if (freezeReason !== null) return;
+    const lookup = ++lookupSeq.current;
+    const choiceAtStart = choiceSeq.current;
     const id = pasted.trim();
     if (id === "") return setPasteNote({});
     if (!isUuid(id)) return setPasteNote({ error: "Enter a full account ID." });
     if (id === accountId) return setPasteNote({ error: SAME_ACCOUNT });
+    const current = () => lookup === lookupSeq.current;
+    const unchosen = () => choiceSeq.current === choiceAtStart;
     try {
       const account = await queryClient.fetchQuery({ queryKey: queryKeys.account(id), queryFn: () => readAccount(api, id) });
+      if (!current()) return;
       setPasteNote({});
-      onChange({ id, name: account.owner_name });
+      if (unchosen()) onChange({ id, name: account.owner_name });
     } catch (caught) {
+      if (!current()) return;
       if (caught instanceof ReadError && caught.status === 404) {
         setPasteNote({ error: "No account with that ID. Check the ID and try again." });
         return;
       }
       console.warn("Recipient check failed; the server checks the ID again on send", caught);
       setPasteNote({ helper: "Can't check this ID right now. The service checks it again when you send." });
-      onChange({ id, name: null });
+      if (unchosen()) onChange({ id, name: null });
     }
   };
 
@@ -71,7 +85,7 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
                 key={chip.account_id}
                 type="button"
                 aria-pressed={pressed}
-                onClick={() => onChange({ id: chip.account_id, name: chip.owner_name })}
+                onClick={() => choose({ id: chip.account_id, name: chip.owner_name })}
                 className={cn(
                   "inline-flex h-control-sm items-center rounded-full border px-sm text-label-md transition-colors duration-150",
                   pressed ? "border-accent bg-accent-subtle text-accent-text" : "border-border-input bg-surface text-fg hover:bg-muted",
@@ -89,7 +103,7 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
             {...control}
             accounts={options}
             value={options.some((option) => option.id === value?.id) ? (value?.id ?? "") : ""}
-            onChange={(id) => onChange({ id, name: options.find((option) => option.id === id)?.ownerName ?? null })}
+            onChange={(id) => choose({ id, name: options.find((option) => option.id === id)?.ownerName ?? null })}
           />
         )}
       </Field>

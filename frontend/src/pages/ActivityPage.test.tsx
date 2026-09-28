@@ -186,3 +186,17 @@ test("Top up again on a Not sent top-up reopens /topup prefilled and reuses its 
   expect(ids).toEqual([TOPUP_ID]);
   expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
 });
+
+test("a run that starts on page 2 disables Previous and Next and keeps the rows on screen (CC-066)", async () => {
+  const { setScenario } = renderApp({ path: "/activity", intervals: { runStatusMs: 50 } });
+  expect(await rowsIn("All transactions")).toBe(20);
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await waitFor(async () => expect(await rowsIn("All transactions")).toBe(4));
+  setScenario("run-active");
+  expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(await rowsIn("All transactions")).toBe(4);
+});
