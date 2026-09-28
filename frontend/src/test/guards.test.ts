@@ -60,3 +60,37 @@ test("MSW is imported only by the mocks and the tests, so app code cannot depend
   const allowed = (path: string) => path.startsWith("mocks/") || path.startsWith("test/") || /\.test\.tsx?$/.test(path);
   expect(offenders(/from ["']msw/, allowed)).toEqual([]);
 });
+
+/** A request leaves the app: a client method, raw fetch, a request helper, or a read helper given the client. */
+const REQUEST_CALL = /\.(GET|POST|PUT|PATCH|DELETE)\(|\b(fetch|fetchQuery|runRead|runRequest|runCheck)\(|\bread[A-Z]\w*\(\s*(api|client)\b/;
+/** Modules that define request helpers, plus the L1 poll that is the freeze itself. */
+const REQUEST_DEFINITIONS = new Set(["lib/api.ts", "app/queries.ts", "app/runStatus.tsx"]);
+/** Modules reviewed to check the freeze before every request they make (CC-044, CC-054). */
+const FREEZE_CHECKED = new Set([
+  "app/AccountSwitcher.tsx",
+  "app/activeAccount.tsx",
+  "app/balances.tsx",
+  "app/NotificationBell.tsx",
+  "app/RecipientField.tsx",
+  "app/SessionAttempts.tsx",
+  "outcome/useMoneyRequest.ts",
+  "pages/ActivityPage.tsx",
+  "pages/HomePage.tsx",
+  "pages/NotificationsPage.tsx",
+  "pages/OpenAccountPage.tsx",
+  "pages/ReceiptPage.tsx",
+  "pages/SendPage.tsx",
+  "pages/StatusPage.tsx",
+  "pages/TopUpPage.tsx",
+]);
+
+test("direct API calls happen only in modules that check the read freeze (CC-054)", () => {
+  const exempt = (path: string) =>
+    REQUEST_DEFINITIONS.has(path) || FREEZE_CHECKED.has(path) || path.startsWith("mocks/") || path.startsWith("test/") || /\.test\.tsx?$/.test(path);
+  expect(offenders(REQUEST_CALL, exempt)).toEqual([]);
+});
+
+test("every module on the freeze-checked list uses a freeze gate (CC-054)", () => {
+  const ungated = [...FREEZE_CHECKED].filter((path) => !/\buse(Frozen|FreezeReason|WalletQuery)\(/.test(readFileSync(join(srcDir, path), "utf8")));
+  expect(ungated).toEqual([]);
+});

@@ -89,6 +89,12 @@ describe("the transfer ID", () => {
     expect(down).toMatchObject({ id: "id-1" });
   });
 
+  test("a 409 on a carried ID can be checked: the earlier attempt may have gone through (CC-052)", () => {
+    const conflict = run([review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "IDEMPOTENCY_CONFLICT", true), debug }], notSent);
+    expect(run([{ type: "check" }], conflict)).toMatchObject({ status: "checking", id: "id-1" });
+    expect(run([{ type: "check" }, { type: "check_sent", sent: { balance: "1.0000" } }], conflict)).toMatchObject({ status: "sent", id: "id-1", carriedId: null });
+  });
+
   test("without a carried ID, each review gets the new ID", () => {
     expect(run([review("id-1"), { type: "back" }, review("id-2")])).toMatchObject({ id: "id-2" });
   });
@@ -102,6 +108,8 @@ describe("events that do not apply are ignored", () => {
     ["a result while reviewing", [review()], { type: "unknown", debug }],
     ["review while unknown: no Send again before a check", toUnknown, review("id-2")],
     ["reset while unknown", toUnknown, { type: "reset" }],
+    ["check after a 409 on a fresh ID", [review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "IDEMPOTENCY_CONFLICT"), debug }], { type: "check" }],
+    ["check after a 503", [review(), { type: "submit" }, { type: "failed", failure: failureFor("transfer", "DB_UNAVAILABLE", true), debug }], { type: "check" }],
   ])("%s", (_name, before, event) => {
     const state = run(before);
     expect(outcomeReducer(state, event)).toBe(state);
@@ -113,6 +121,21 @@ describe("messages", () => {
     expect(failureFor("transfer", "IDEMPOTENCY_CONFLICT").message).toBe("This transfer ID was already used for a different payment. Start a new transfer.");
     expect(failureFor("transfer", "UPSTREAM_UNAVAILABLE")).toMatchObject({ title: "Transfer failed", message: "No money moved. The account check couldn't run." });
     expect(failureFor("topup", "DB_UNAVAILABLE")).toMatchObject({ title: "Top-up failed", message: "No money moved." });
+  });
+
+  test("a 409 on a carried ID says the earlier attempt went through (CC-052)", () => {
+    expect(failureFor("transfer", "IDEMPOTENCY_CONFLICT", true)).toMatchObject({
+      title: "Not sent",
+      message: "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.",
+      checkable: true,
+    });
+    expect(failureFor("topup", "IDEMPOTENCY_CONFLICT", true)).toMatchObject({
+      title: "Not sent",
+      message: "An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added.",
+      checkable: true,
+    });
+    expect(failureFor("transfer", "IDEMPOTENCY_CONFLICT", false).checkable).toBe(false);
+    expect(failureFor("transfer", "DB_UNAVAILABLE", true)).toMatchObject({ title: "Transfer failed", checkable: false });
   });
 
   test("rejections point at the field that caused them", () => {

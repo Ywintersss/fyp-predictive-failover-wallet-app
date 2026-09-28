@@ -10,7 +10,7 @@ export const SCENARIO_DESCRIPTIONS: Record<Scenario, string> = {
   normal: "Correct responses.",
   slow: "Every request waits 4 seconds, still under the timeout.",
   timeout: "Requests never answer, so the 5 second timeout fires.",
-  "db-unavailable": "Writes return 503 DB_UNAVAILABLE.",
+  "db-unavailable": "Writes and primary reads (A2, T3) return 503 DB_UNAVAILABLE.",
   "upstream-unavailable": "Transfers return 503 UPSTREAM_UNAVAILABLE.",
   "network-error": "Requests fail with a network error.",
   "replica-lag": "Reads return data from before the latest write.",

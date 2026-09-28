@@ -38,12 +38,12 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
   const options = (accounts.data?.items ?? []).filter((item) => item.id !== accountId).map((item) => ({ id: item.id, ownerName: item.owner_name }));
 
   const checkPasted = async () => {
+    // No lookups during a run (SCREENS.md 1.6, CC-054): the field is disabled and a blur does nothing.
+    if (freezeReason !== null) return;
     const id = pasted.trim();
     if (id === "") return setPasteNote({});
     if (!isUuid(id)) return setPasteNote({ error: "Enter a full account ID." });
     if (id === accountId) return setPasteNote({ error: SAME_ACCOUNT });
-    // No lookups during a run (SCREENS.md 1.6); the server checks the ID when the run is over.
-    if (freezeReason !== null) return setPasteNote({ helper: freezeReason });
     try {
       const account = await queryClient.fetchQuery({ queryKey: queryKeys.account(id), queryFn: () => readAccount(api, id) });
       setPasteNote({});
@@ -93,13 +93,14 @@ export const RecipientField = ({ accountId, value, onChange, error }: RecipientF
           />
         )}
       </Field>
-      <Field label="Paste an account ID" error={pasteNote.error} helper={pasteNote.helper}>
+      <Field label="Paste an account ID" error={pasteNote.error} helper={freezeReason ?? pasteNote.helper}>
         {(control) => (
           <TextInput
             {...control}
             value={pasted}
             onChange={(event) => setPasted(event.target.value)}
             onBlur={() => void checkPasted()}
+            disabled={freezeReason !== null}
             autoComplete="off"
             spellCheck={false}
           />

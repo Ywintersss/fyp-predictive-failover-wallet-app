@@ -206,6 +206,30 @@ describe("the returned ID must match the ID sent (CC-040, CC-045)", () => {
     expect(result.data).toBeUndefined();
     expect(result.debug.kind).toBe("id_mismatch");
   });
+
+  test.each([
+    [sentId.toUpperCase(), sentId],
+    [sentId, sentId.toUpperCase()],
+  ])("case does not matter: %s returned for %s is sent", (returned, expected) => {
+    expect(classify(response(201, { id: returned }), { expectedId: expected })).toEqual({ state: "sent", status: 201 });
+  });
+
+  test("on id_mismatch the debug record keeps the sent and the returned ID", async () => {
+    const other = "11111111-1111-4111-8111-111111111111";
+    const client = createApiClient({ baseUrl: "http://test", fetch: async () => json(201, { id: other }) });
+    const result = await runRequest({ method: "POST", path: "/api/transfers", transactionId: sentId, expectedId: sentId }, () =>
+      client.POST("/api/transfers", { body: { ...transferBody, id: sentId } }),
+    );
+    expect(result.debug).toMatchObject({ transactionId: sentId, returnedId: other });
+  });
+
+  test("a success body with no id records the returned ID as null", async () => {
+    const client = createApiClient({ baseUrl: "http://test", fetch: async () => json(201, {}) });
+    const result = await runRequest({ method: "POST", path: "/api/transfers", transactionId: sentId, expectedId: sentId }, () =>
+      client.POST("/api/transfers", { body: { ...transferBody, id: sentId } }),
+    );
+    expect(result.debug.returnedId).toBeNull();
+  });
 });
 
 describe("classifyCheck: T3 for Check status (SCREENS.md 2.1)", () => {
@@ -213,6 +237,17 @@ describe("classifyCheck: T3 for Check status (SCREENS.md 2.1)", () => {
 
   test("200 for this ID is sent", () => {
     expect(classifyCheck(response(200, { id }), id)).toEqual({ state: "sent" });
+  });
+
+  test("200 for this ID in another case is sent", () => {
+    expect(classifyCheck(response(200, { id: id.toUpperCase() }), id)).toEqual({ state: "sent" });
+  });
+
+  test("runCheck records the returned ID on id_mismatch", async () => {
+    const other = "11111111-1111-4111-8111-111111111111";
+    const client = createApiClient({ baseUrl: "http://test", fetch: async () => json(200, { id: other }) });
+    const result = await runCheck(client, id);
+    expect(result.debug).toMatchObject({ kind: "id_mismatch", transactionId: id, returnedId: other });
   });
 
   test("404 TRANSACTION_NOT_FOUND is not_sent", () => {

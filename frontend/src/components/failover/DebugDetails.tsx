@@ -31,6 +31,13 @@ export const DebugDetails = ({ debug, enabled = flags.debug }: { debug: RequestD
     ["Error kind", kindLabel(debug)],
     ["Request ID", debug.requestId ?? "None"],
     ["Transaction ID", debug.transactionId ?? "None"],
+    // A success for another ID: show both, so the mismatch can be read off directly (CC-050).
+    ...(debug.kind === "id_mismatch"
+      ? ([
+          ["Sent ID", debug.transactionId ?? "None"],
+          ["Returned ID", debug.returnedId ?? "None"],
+        ] satisfies Array<[string, string]>)
+      : []),
     ["Elapsed", `${debug.elapsedMs} ms`],
     ["Started (UTC)", debug.startedAtUtc],
   ];

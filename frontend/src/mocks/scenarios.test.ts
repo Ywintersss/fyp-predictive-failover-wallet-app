@@ -75,6 +75,17 @@ describe("scenario behaviour", () => {
     expect(db.getAccount(FIXTURE_IDS.aisyah, "primary")?.balance).toBe("1250.0000");
   });
 
+  test("db-unavailable also fails A2 and T3, which read the primary (CC-055)", async () => {
+    install("db-unavailable");
+    const client = testApiClient();
+    const account = await client.GET("/api/accounts/{account_id}", accountPath);
+    expect(account.response.status).toBe(503);
+    expect(account.error?.error.code).toBe("DB_UNAVAILABLE");
+    const check = await client.GET("/api/transactions/{transaction_id}", { params: { path: { transaction_id: "00000000-0000-4000-8000-000000000001" } } });
+    expect(check.response.status).toBe(503);
+    expect(check.error?.error.code).toBe("DB_UNAVAILABLE");
+  });
+
   test("upstream-unavailable fails transfers only", async () => {
     install("upstream-unavailable");
     const client = testApiClient();

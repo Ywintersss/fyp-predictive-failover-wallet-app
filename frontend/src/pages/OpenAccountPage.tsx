@@ -35,8 +35,9 @@ export const OpenAccountPage = () => {
   const [nameError, setNameError] = useState<string | undefined>();
   const [result, setResult] = useState<Result | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  // G4: the same name keeps the same ID, so a repeat after "Status unknown" is safe (CC-048).
-  const attempt = useRef<{ id: string; name: string } | null>(null);
+  // G4, CC-053: after "Status unknown" the ID is carried through name edits until an attempt
+  // is opened or gets a 409, so a late first commit cannot open a second account.
+  const carriedId = useRef<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -45,31 +46,32 @@ export const OpenAccountPage = () => {
     if (ownerName === "") return setNameError("Enter the owner's name.");
     if (ownerName.length > 80) return setNameError("Use 80 characters or fewer.");
     setNameError(undefined);
-    if (attempt.current?.name !== ownerName) attempt.current = { id: crypto.randomUUID(), name: ownerName };
-    const { id } = attempt.current;
+    const id = carriedId.current ?? crypto.randomUUID();
     setSubmitting(true);
     try {
       const { outcome, data, debug } = await runRequest({ method: "POST", path: "/api/accounts", transactionId: id, expectedId: id }, () =>
         api.POST("/api/accounts", { body: { id, owner_name: ownerName, currency: "MYR" } }),
       );
       if (outcome.state === "sent" && data) {
-        attempt.current = null;
+        carriedId.current = null;
         setResult({ state: "opened", account: data });
         void queryClient.invalidateQueries({ queryKey: queryKeys.accounts() });
       } else if (outcome.state === "rejected") {
         setResult(null);
         setNameError("The service didn't accept this name. Use 1 to 80 characters.");
       } else if (outcome.state === "failed") {
-        if (outcome.code === "IDEMPOTENCY_CONFLICT") attempt.current = null;
+        if (outcome.code === "IDEMPOTENCY_CONFLICT") carriedId.current = null;
         const message =
           outcome.code === "IDEMPOTENCY_CONFLICT" ? "This account ID was already used. Open the account again." : "The service is unavailable. Try again in a moment.";
         setResult({ state: "failed", message, id, debug });
       } else {
+        carriedId.current = id;
         setResult({ state: "unknown", id, debug });
       }
     } catch (error) {
       // runRequest never throws; anything here is a bug, and the account may exist.
       console.error("Open account failed unexpectedly", error);
+      carriedId.current = id;
       setResult({ state: "unknown", id, debug: { method: "POST", path: "/api/accounts", status: null, kind: "network", code: null, requestId: null, transactionId: id, elapsedMs: 0, startedAtUtc: new Date().toISOString() } });
     } finally {
       setSubmitting(false);

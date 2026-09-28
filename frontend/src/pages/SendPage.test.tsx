@@ -124,6 +124,59 @@ test("timeout: Status unknown, then Check status finds nothing, then Send again 
   expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
 });
 
+test("a 409 on a carried ID says the earlier attempt went through, and Check status shows what was paid (CC-052)", async () => {
+  const db = createMockDb();
+  const ids: string[] = [];
+  const { setScenario } = renderApp({ path: "/send", db, overrides: [recordTransferIds(ids)] });
+  const dialog = await fillAndReview();
+  setScenario("timeout");
+  fireEvent.click(within(dialog).getByRole("button", { name: SEND }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Not sent")).toBeInTheDocument();
+
+  // The first attempt commits late, with its original details.
+  const first = ids[0] ?? "";
+  expect(db.transfer({ id: first, from_account_id: FIXTURE_IDS.aisyah, to_account_id: FIXTURE_IDS.daniel, amount: "250.00", reference: null })).toMatchObject({ ok: true });
+
+  // The person edits the amount and resends: same ID, different payload, so 409.
+  fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "300" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Review transfer" })).getByRole("button", { name: /^Send RM.300\.00$/ }));
+  expect(await screen.findByText("An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start a new transfer" })).not.toBeInTheDocument();
+  expect(ids[1]).toBe(first);
+
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Transfer sent")).toBeInTheDocument();
+  expect(screen.getByText(/^RM.250\.00 to Daniel Tan\.$/)).toBeInTheDocument();
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toEqual([]);
+});
+
+test("a 409 on an ID that was never carried keeps the Start a new transfer copy", async () => {
+  const conflict = http.post("*/api/transfers", () => HttpResponse.json(errorBody("IDEMPOTENCY_CONFLICT", "x"), { status: 409 }));
+  renderApp({ path: "/send", overrides: [conflict] });
+  fireEvent.click(within(await fillAndReview()).getByRole("button", { name: SEND }));
+  expect(await screen.findByText("This transfer ID was already used for a different payment. Start a new transfer.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Start a new transfer" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Check status" })).not.toBeInTheDocument();
+});
+
+test("db-unavailable: Check status stays unknown while the primary is down (SCREENS.md 2.1.4, CC-055)", async () => {
+  const { setScenario } = renderApp({ path: "/send" });
+  const dialog = await fillAndReview();
+  setScenario("timeout");
+  fireEvent.click(within(dialog).getByRole("button", { name: SEND }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("db-unavailable");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Still can't reach the service. Check again in a moment.")).toBeInTheDocument();
+  expect(screen.queryByText("Not sent")).not.toBeInTheDocument();
+  expect(readAttempts(FIXTURE_IDS.aisyah)).toMatchObject([{ state: "unknown" }]);
+});
+
 test("network-error: Status unknown with Check status", async () => {
   const { setScenario } = renderApp({ path: "/send" });
   const dialog = await fillAndReview();
@@ -162,6 +215,21 @@ test("run-active: Review is disabled with the reason and nothing but L1 is reque
   expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
   expect(screen.getAllByText("Paused while an experiment run is in progress.").length).toBeGreaterThan(0);
   expect(requests.every((entry) => entry === L1)).toBe(true);
+});
+
+test("during a run the pasted-ID field is disabled, and a blur looks nothing up (CC-054)", async () => {
+  const { requests, setScenario } = renderApp({ path: "/send", intervals: { runStatusMs: 50 } });
+  await screen.findByText("Balance RM 1,250.00");
+  const input = screen.getByLabelText("Paste an account ID");
+  fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
+  setScenario("run-active");
+  expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Paste an account ID")).toBeDisabled();
+  const before = requests.length;
+  fireEvent.blur(screen.getByLabelText("Paste an account ID"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(requests.slice(before).filter((entry) => entry !== L1)).toEqual([]);
+  expect(screen.queryByText(/Sending to/)).not.toBeInTheDocument();
 });
 
 test("a transfer in flight when a run starts still finishes and shows its outcome (SCREENS.md 1.6.4)", async () => {

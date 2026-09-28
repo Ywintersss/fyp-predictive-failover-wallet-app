@@ -68,6 +68,34 @@ test.each(["timeout", "network-error"] as const)("%s: Status unknown; a check th
   expect(screen.getByRole("button", { name: "Top up again" })).toBeInTheDocument();
 });
 
+test("a 409 on a carried top-up ID says the earlier attempt went through, and Check status shows what was added (CC-052)", async () => {
+  const db = createMockDb();
+  const ids: string[] = [];
+  const recordIds = http.post("*/api/topups", async ({ request }) => {
+    const body: unknown = await request.clone().json();
+    if (typeof body === "object" && body !== null && "id" in body) ids.push(String(body.id));
+    return undefined;
+  });
+  const { setScenario } = renderApp({ path: "/topup", db, overrides: [recordIds] });
+  const dialog = await fillAndReview();
+  setScenario("timeout");
+  fireEvent.click(within(dialog).getByRole("button", { name: ADD }));
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Not sent")).toBeInTheDocument();
+  expect(db.topup({ id: ids[0] ?? "", account_id: FIXTURE_IDS.aisyah, amount: "500.00" })).toMatchObject({ ok: true });
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "600" } });
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Review top-up" })).getByRole("button", { name: /^Add RM.600\.00$/ }));
+  expect(await screen.findByText("An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added.")).toBeInTheDocument();
+  expect(ids[1]).toBe(ids[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Check status" }));
+  expect(await screen.findByText("Top-up added")).toBeInTheDocument();
+});
+
 test("replica-lag: the balance keeps the value from the top-up response", async () => {
   renderApp({ path: "/topup", scenario: "replica-lag" });
   fireEvent.click(within(await fillAndReview()).getByRole("button", { name: ADD }));

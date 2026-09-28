@@ -56,7 +56,7 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
   const send = async (): Promise<void> => {
     if (state.status !== "reviewing" || inFlight.current || frozen) return;
     inFlight.current = true;
-    const { draft, id } = state;
+    const { draft, id, carriedId } = state;
     dispatch({ type: "submit" });
     try {
       const { outcome, data, debug } = await config.submit(draft, id);
@@ -68,9 +68,11 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
       } else if (outcome.state === "rejected") {
         dispatch({ type: "rejected", rejection: rejectionFor(kind, outcome.code), debug });
       } else if (outcome.state === "failed") {
-        const failure = failureFor(kind, outcome.code);
+        const failure = failureFor(kind, outcome.code, carriedId !== null);
         dispatch({ type: "failed", failure, debug });
-        remember(draft, id, "failed", `${failure.title}. ${failure.message}`);
+        // A checkable 409 stays open in the session list, with Check status, until T3 finds it.
+        if (failure.checkable) remember(draft, id, "unknown", failure.message);
+        else remember(draft, id, "failed", `${failure.title}. ${failure.message}`);
       } else {
         dispatch({ type: "unknown", debug });
         remember(draft, id, "unknown", UNKNOWN_MESSAGE);
@@ -86,7 +88,8 @@ export const useMoneyRequest = <D, T, S>(config: MoneyRequestConfig<D, T, S>) =>
   };
 
   const check = async (): Promise<void> => {
-    if (state.status !== "unknown" || inFlight.current || frozen) return;
+    const checkable = state.status === "unknown" || (state.status === "failed" && state.failure.checkable);
+    if (!checkable || inFlight.current || frozen) return;
     inFlight.current = true;
     const { draft, id } = state;
     dispatch({ type: "check" });

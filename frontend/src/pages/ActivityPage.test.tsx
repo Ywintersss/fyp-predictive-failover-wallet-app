@@ -106,6 +106,17 @@ test("export is a plain link to Q6 with this month's dates, and checks the range
   expect(within(dialog).queryByRole("link", { name: "Download CSV" })).not.toBeInTheDocument();
 });
 
+test("a run that starts with the export dialog open turns the Q6 link into a disabled button (CC-054)", async () => {
+  const { setScenario } = renderApp({ path: "/activity", intervals: { runStatusMs: 50 } });
+  fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+  const dialog = await screen.findByRole("dialog", { name: "Export CSV" });
+  expect(within(dialog).getByRole("link", { name: "Download CSV" })).toBeInTheDocument();
+  setScenario("run-active");
+  await waitFor(() => expect(within(dialog).queryByRole("link", { name: "Download CSV" })).not.toBeInTheDocument());
+  expect(within(dialog).getByRole("button", { name: "Download CSV" })).toBeDisabled();
+  expect(within(dialog).getByText("Paused while an experiment run is in progress.")).toBeInTheDocument();
+});
+
 test("during a run nothing but L1 is requested, and search and Check status are disabled", async () => {
   upsertAttempt(FIXTURE_IDS.aisyah, attempt(MISSING_ID, "unknown"));
   const { requests } = renderApp({ path: "/activity", scenario: "run-active" });

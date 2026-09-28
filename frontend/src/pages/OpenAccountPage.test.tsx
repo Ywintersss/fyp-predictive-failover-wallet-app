@@ -72,6 +72,73 @@ test("a timeout shows Status unknown, and pressing again reuses the same ID so o
   expect(ids[1]).toBe(ids[0]);
 });
 
+test("after Status unknown the ID is kept through a name edit (CC-053)", async () => {
+  const ids: string[] = [];
+  const db = createMockDb();
+  const { setScenario } = renderApp({ path: "/accounts/new", db, overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  await open("Farah binti Aziz");
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+  expect(db.getAccount(ids[0] ?? "", "primary")?.owner_name).toBe("Farah binti Aziz");
+});
+
+test("a 409 on the carried ID ends the carry: the next attempt gets a fresh ID (CC-053)", async () => {
+  const ids: string[] = [];
+  const db = createMockDb();
+  const { setScenario } = renderApp({ path: "/accounts/new", db, overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  // The first attempt commits late with the original name, so the renamed resend is a 409.
+  expect(db.createAccount({ id: ids[0], owner_name: "Farah Aziz", currency: "MYR" })).toMatchObject({ ok: true });
+  await open("Farah binti Aziz");
+  expect(await screen.findByText("Account not opened")).toBeInTheDocument();
+  expect(ids[1]).toBe(ids[0]);
+  fireEvent.click(screen.getByRole("button", { name: "Open account" }));
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(ids).toHaveLength(3);
+  expect(ids[2]).not.toBe(ids[0]);
+});
+
+test("without an unknown attempt, each press gets a fresh ID, even for the same name (CC-053)", async () => {
+  const ids: string[] = [];
+  renderApp({ path: "/accounts/new", scenario: "db-unavailable", overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  await open("Farah Aziz");
+  expect(await screen.findByText("Account not opened")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Open account" }));
+  await waitFor(() => expect(ids).toHaveLength(2));
+  expect(ids[1]).not.toBe(ids[0]);
+});
+
+test("after an account is opened, the next form starts with a fresh ID (CC-053)", async () => {
+  const ids: string[] = [];
+  const { router, setScenario } = renderApp({ path: "/accounts/new", overrides: [recordAccountIds(ids)] });
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  setScenario("timeout");
+  await open("Farah Aziz");
+  expect(await screen.findByText("Status unknown")).toBeInTheDocument();
+  setScenario("normal");
+  fireEvent.click(screen.getByRole("button", { name: "Open account" }));
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  await router.navigate("/");
+  await waitFor(() => expect(screen.queryByText("Account opened")).not.toBeInTheDocument());
+  await router.navigate("/accounts/new");
+  await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());
+  await open("Farah Aziz");
+  expect(await screen.findByText("Account opened")).toBeInTheDocument();
+  expect(ids).toHaveLength(3);
+  expect(ids[2]).not.toBe(ids[0]);
+});
+
 test("db-unavailable: Account not opened", async () => {
   renderApp({ path: "/accounts/new", scenario: "db-unavailable" });
   await waitFor(() => expect(screen.getByRole("button", { name: "Open account" })).toBeEnabled());

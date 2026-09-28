@@ -86,6 +86,15 @@ export const isErrorEnvelope = (body: unknown): body is ErrorEnvelope => {
 
 const bodyId = (body: unknown): unknown => (typeof body === "object" && body !== null && "id" in body ? body.id : undefined);
 
+/** UUIDs compare without case, so a server that returns uppercase still counts as a match (CC-050). */
+const sameId = (returned: unknown, expected: string): boolean => typeof returned === "string" && returned.toLowerCase() === expected.toLowerCase();
+
+/** The body's id as text for the debug block; null when the body has none. */
+const returnedIdOf = (body: unknown): string | null => {
+  const id = bodyId(body);
+  return id === undefined || id === null ? null : String(id);
+};
+
 /**
  * Turns any result into an outcome state (SCREENS.md 2.2). Identical in dev and prod.
  * Critical: a missing or unreadable response is "unknown", never "failed". The connection
@@ -102,7 +111,7 @@ export const classify = (result: RawResult, options: { expectedId?: string } = {
   const { status, body } = result;
   if (status === 200 || status === 201) {
     if (typeof body !== "object" || body === null) return { state: "unknown", status, kind: "unparseable", code: null };
-    if (options.expectedId !== undefined && bodyId(body) !== options.expectedId) return { state: "unknown", status, kind: "id_mismatch", code: null };
+    if (options.expectedId !== undefined && !sameId(bodyId(body), options.expectedId)) return { state: "unknown", status, kind: "id_mismatch", code: null };
     return { state: "sent", status };
   }
   if (!isErrorEnvelope(body)) return { state: "unknown", status, kind: "unparseable", code: null };
@@ -120,6 +129,8 @@ export type RequestDebug = {
   code: ErrorCode | null;
   requestId: string | null;
   transactionId: string | null;
+  /** Only on id_mismatch: the id the success body carried, next to transactionId (CC-050). */
+  returnedId?: string | null;
   elapsedMs: number;
   startedAtUtc: string;
 };
@@ -156,6 +167,7 @@ const debugFor = <T>(meta: RequestMeta, run: Execution<T>, status: number | null
   code,
   requestId: run.raw.kind === "response" && isErrorEnvelope(run.raw.body) ? run.raw.body.error.request_id : null,
   transactionId: meta.transactionId ?? null,
+  ...(kind === "id_mismatch" && run.raw.kind === "response" ? { returnedId: returnedIdOf(run.raw.body) } : {}),
   elapsedMs: Math.round(performance.now() - run.start),
   startedAtUtc: run.startedAt.toISOString(),
 });
@@ -191,7 +203,7 @@ export const classifyCheck = (result: RawResult, id: string): CheckOutcome => {
   }
   const { status, body } = result;
   if (status === 200) {
-    if (typeof body === "object" && body !== null && bodyId(body) === id) return { state: "sent" };
+    if (typeof body === "object" && body !== null && sameId(bodyId(body), id)) return { state: "sent" };
     return { state: "unknown", status, kind: typeof body === "object" && body !== null ? "id_mismatch" : "unparseable", code: null };
   }
   if (!isErrorEnvelope(body)) return { state: "unknown", status, kind: "unparseable", code: null };

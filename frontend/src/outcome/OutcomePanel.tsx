@@ -35,6 +35,27 @@ export const OutcomePanel = <D, S>({ kind, state, onCheck, onReset, onSendAgain,
     case "sent":
       return <>{renderSent(state.sent, state.id)}</>;
     case "failed":
+      if (state.failure.checkable) {
+        // CC-052: the earlier attempt went through; T3 shows what was paid. No "Start a new" here.
+        return (
+          <div className="flex flex-col gap-sm">
+            <InlineAlert
+              variant="warning"
+              title={state.failure.title}
+              announce
+              actions={
+                <Button onClick={onCheck} disabled={freezeReason !== null} disabledReason={freezeReason ?? undefined}>
+                  Check status
+                </Button>
+              }
+            >
+              <p>{state.failure.message}</p>
+              <TransactionIdLine id={state.id} />
+            </InlineAlert>
+            <DebugDetails debug={state.debug} />
+          </div>
+        );
+      }
       return (
         <div className="flex flex-col gap-sm">
           <InlineAlert

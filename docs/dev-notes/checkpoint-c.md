@@ -62,3 +62,45 @@
 - **Alternatives:** Seed the carried ID automatically when a new transfer matches a Not sent attempt (rejected: a deliberate second payment of the same amount to the same person would be swallowed by the idempotency rule). Only change the list copy (rejected: leaves the double-payment path open).
 - **Affects:** `frontend/src/app/resend.ts`, `frontend/src/app/SessionAttempts.tsx`, `frontend/src/outcome/machine.ts`, `frontend/src/outcome/useMoneyRequest.ts`, `frontend/src/pages/SendPage.tsx`, `frontend/src/pages/TopUpPage.tsx`. It is on the write path: it changes which ID a resend carries, not when or how often a request is sent.
 - **Needs review:** Yes
+
+### CC-050 · Decision · Phase C · 2026-09-28
+- **What:** Review ruling on CC-045: approved. It is not a methodology deviation, since the wallet is never part of a measured run and what is sent does not change. Two additions from the review. (a) The returned `id` and the sent ID are compared without case on T1, T2, A1 and the T3 check, so a server that returns uppercase UUIDs cannot turn every success into `unknown`. (b) When the error kind is `id_mismatch`, the debug record keeps the returned ID (`returnedId`, `null` when the body has none), and the debug block shows "Sent ID" and "Returned ID" rows.
+- **Why:** Review of Checkpoint C, points 1a and 1b. The spec text for this rule is raised as CC-056.
+- **Alternatives:** Compare exactly (rejected at review: fragile against a server that changes case).
+- **Affects:** `frontend/src/lib/api.ts` (`classify`, `classifyCheck`, `RequestDebug`), `frontend/src/components/failover/DebugDetails.tsx`
+- **Needs review:** No
+
+### CC-051 · Decision · Phase C · 2026-09-28
+- **What:** Review ruling on CC-049: approved, for the reason given there (a resend from the session list must carry the Not sent attempt's ID). Not a methodology deviation.
+- **Why:** Review of Checkpoint C, point 2.
+- **Alternatives:** None considered at review.
+- **Affects:** Nothing new. CC-049 stands as built.
+- **Needs review:** No
+
+### CC-052 · Decision · Phase C · 2026-09-28
+- **What:** A 409 `IDEMPOTENCY_CONFLICT` on a carried ID now reads "An earlier attempt with this ID went through after all, so this one was not sent. Check status to see what was paid." under the title "Not sent", and offers "Check status" (T3 on that ID) instead of "Start a new transfer". Top-ups read "An earlier attempt with this ID went through after all, so this top-up was not added. Check status to see what was added." A 409 on an ID that was never carried keeps the old copy. "Carried" means the attempt reused the ID of a Not sent attempt (CC-046, CC-049). The session list stores such an attempt as `unknown` with the new copy, so it offers Check status there too, and a check that finds the transaction removes it. Supersedes the 409 part of CC-046 point 3 for carried IDs.
+- **Why:** Review of Checkpoint C, point 3. After CC-046 and CC-049, a 409 on a resend most likely means the first attempt committed late with its original details. "Start a new transfer" invited a second payment. It touches the write path only in what the UI shows after a 409 and in one user-triggered T3; what is sent is unchanged.
+- **Alternatives:** Keep the session entry as `failed` (rejected: the list would say "Check status" with no button).
+- **Affects:** `frontend/src/outcome/messages.ts` (`failureFor`, `Failure.checkable`), `machine.ts` (`check` from a checkable failure), `useMoneyRequest.ts`, `OutcomePanel.tsx`. The spec text is raised as CC-057.
+- **Needs review:** No
+
+### CC-053 · Decision · Phase C · 2026-09-28
+- **What:** Open account now follows the transfer rule for its client ID. After "Status unknown", the account ID is carried through name edits until an attempt is opened or gets a 409; after that the next attempt gets a fresh ID. Without an unknown attempt, each press gets a fresh ID, even for the same name. A form opened after an account was created starts with a fresh ID. Supersedes the "same name keeps the same ID" rule of CC-048.
+- **Why:** Review of Checkpoint C, point 4. Under CC-048 a name edit after a timeout made a new ID, so a late first commit plus the renamed resend could open two accounts. It changes which ID A1 carries, not when or how often A1 is sent.
+- **Alternatives:** Keep CC-048 (rejected at review).
+- **Affects:** `frontend/src/pages/OpenAccountPage.tsx`
+- **Needs review:** No
+
+### CC-054 · Decision · Phase C · 2026-09-28
+- **What:** Two freeze leaks outside `useQuery` are closed, and a guard covers the rest. (a) On `/send`, "Paste an account ID" is disabled while frozen, shows the pause reason as its helper, and a blur does no A2 lookup. (b) The Q6 export was already a disabled button with the pause reason while frozen; a test now opens the dialog, starts a run and checks that the link is replaced. (c) `guards.test.ts` fails on any direct request (a client method, raw `fetch`, `fetchQuery`, `runRead`, `runRequest`, `runCheck`, or a read helper given the client) outside a reviewed list of modules. A second test fails if a module on that list does not use `useFrozen`, `useFreezeReason` or `useWalletQuery`. `lib/api.ts`, `app/queries.ts` and the L1 poll in `app/runStatus.tsx` only define requests or are the freeze itself, and are exempt.
+- **Why:** Review of Checkpoint C, point 5. CC-044's guard only covered `useQuery`.
+- **Alternatives:** Wrap the client so it refuses requests while frozen (rejected: the client does not know the run status, and a write already in flight must still finish, SCREENS.md 1.6.4).
+- **Affects:** `frontend/src/app/RecipientField.tsx`, `frontend/src/test/guards.test.ts`, `frontend/src/pages/ActivityPage.test.tsx`
+- **Needs review:** No
+
+### CC-055 · Decision · Phase C · 2026-09-28
+- **What:** The `db-unavailable` scenario now also returns 503 `DB_UNAVAILABLE` on A2 and T3, since both read the primary. The mock now shows that a 503 on the saved-account check keeps the account (CC-043 point 5), and that "Check status" stays unknown with "Still can't reach the service. Check again in a moment." while the primary is down (SCREENS.md 2.1 point 4). On Home the connection-lost banner now appears in this scenario, because A2 is a read that fails. "L1 fails, so the UI treats the generator as idle" is covered by `runStatus.test.tsx`, "a failing L1 counts as idle (SCREENS.md 1.6)", with a 500 on L1. No scenario exercises it. Extends CC-042.
+- **Why:** Review of Checkpoint C, point 6.
+- **Alternatives:** A separate scenario for primary reads (rejected: `db-unavailable` means the primary is down, which covers both).
+- **Affects:** `frontend/src/mocks/handlers.ts`, `frontend/src/mocks/scenarios.ts`
+- **Needs review:** No

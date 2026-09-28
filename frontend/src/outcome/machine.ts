@@ -5,6 +5,7 @@ import { STILL_UNREACHABLE, type Failure, type Rejection } from "./messages";
  * SCREENS.md 2.1, shared by /send and /topup:
  *   editing -> reviewing -> submitting -> sent | rejected | failed | unknown
  *   unknown -> checking -> sent | not_sent | unknown
+ *   failed (409 on a carried ID) -> checking (CC-052)
  * carriedId: after "Not sent", every later attempt reuses that ID (CC-046).
  */
 type Carried = { carriedId: string | null };
@@ -72,8 +73,10 @@ export const outcomeReducer = <D, S>(state: OutcomeState<D, S>, event: OutcomeEv
       return state.status === "submitting"
         ? { status: "unknown", draft: state.draft, id: state.id, debug: event.debug, message: null, carriedId: state.carriedId }
         : state;
-    case "check":
-      return state.status === "unknown" ? { status: "checking", draft: state.draft, id: state.id, debug: state.debug, carriedId: state.carriedId } : state;
+    case "check": {
+      const checkable = state.status === "unknown" || (state.status === "failed" && state.failure.checkable);
+      return checkable ? { status: "checking", draft: state.draft, id: state.id, debug: state.debug, carriedId: state.carriedId } : state;
+    }
     case "check_sent":
       return state.status === "checking" ? { status: "sent", draft: state.draft, id: state.id, sent: event.sent, carriedId: null } : state;
     case "check_not_sent":

@@ -13,7 +13,8 @@ type Params = Record<string, string | readonly string[] | undefined>;
 const SERVICES: readonly Schemas["ServiceName"][] = ["account", "transaction", "query", "notification"];
 /** The slow scenario's delay: 4s, under the 5s UI timeout (SCREENS.md 2.3). */
 export const SLOW_MS = 4000;
-const WRITES: ReadonlySet<RouteId> = new Set<RouteId>(["A1", "T1", "T2", "N3"]);
+/** db-unavailable hits the writes and the two reads that go to the primary (CC-042, CC-055). */
+const PRIMARY_ROUTES: ReadonlySet<RouteId> = new Set<RouteId>(["A1", "A2", "T1", "T2", "T3", "N3"]);
 const RUN_MS = 10 * 60_000;
 
 export type HandlerOptions = { scenario?: () => Scenario; slowMs?: number };
@@ -62,7 +63,7 @@ export const createHandlers = (db: MockDb, { scenario = () => "normal", slowMs =
         if (current === "slow") await delay(slowMs);
         if (current === "timeout") await delay("infinite");
         if (current === "network-error") return HttpResponse.error();
-        if (current === "db-unavailable" && WRITES.has(id)) return errorResponse(503, "DB_UNAVAILABLE", "The database is unavailable.");
+        if (current === "db-unavailable" && PRIMARY_ROUTES.has(id)) return errorResponse(503, "DB_UNAVAILABLE", "The database is unavailable.");
         if (current === "upstream-unavailable" && id === "T1") return errorResponse(503, "UPSTREAM_UNAVAILABLE", "The account check could not run.");
       }
       return resolver(info);

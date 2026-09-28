@@ -37,6 +37,26 @@ test("shows the seven debug fields of SCREENS.md 2.3 in a details element", () =
   expect(scope.getByText("2026-09-26T10:00:00.000Z")).toBeInTheDocument();
 });
 
+test("an id_mismatch shows the sent ID and the returned ID (CC-050)", () => {
+  const returned = "11111111-1111-4111-8111-111111111111";
+  renderDetails({ debug: { ...debug, status: 201, kind: "id_mismatch", code: null, returnedId: returned }, enabled: true });
+  const block = within(screen.getByText("Debug detail").closest("details") as HTMLElement);
+  expect(block.getByText("Sent ID").nextElementSibling).toHaveTextContent(debug.transactionId ?? "");
+  expect(block.getByText("Returned ID").nextElementSibling).toHaveTextContent(returned);
+});
+
+test("an id_mismatch with no id in the body reads the returned ID as None", () => {
+  renderDetails({ debug: { ...debug, status: 201, kind: "id_mismatch", code: null, returnedId: null }, enabled: true });
+  const block = within(screen.getByText("Debug detail").closest("details") as HTMLElement);
+  expect(block.getByText("Returned ID").nextElementSibling).toHaveTextContent("None");
+});
+
+test("other kinds do not show the ID comparison rows", () => {
+  renderDetails({ debug, enabled: true });
+  expect(screen.queryByText("Returned ID")).not.toBeInTheDocument();
+  expect(screen.queryByText("Sent ID")).not.toBeInTheDocument();
+});
+
 test("no response and missing fields read as words, not blanks", () => {
   renderDetails({ debug: { ...debug, status: null, kind: "timeout", code: null, requestId: null }, enabled: true });
   expect(screen.getByText("No response")).toBeInTheDocument();

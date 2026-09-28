@@ -36,6 +36,16 @@ test("a saved account that no longer exists is cleared, with the same note", asy
   expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBeNull();
 });
 
+test("db-unavailable: a 503 on the saved-account check keeps the account (CC-043 point 5, CC-055)", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const { router, requests } = renderApp({ scenario: "db-unavailable" });
+  await waitFor(() => expect(requests).toContain(`GET /api/accounts/${FIXTURE_IDS.aisyah}`));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(router.state.location.pathname).toBe("/");
+  expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.aisyah);
+  expect(screen.queryByText("Pick an account or open a new one.")).not.toBeInTheDocument();
+});
+
 test("a saved value that is not an ID is ignored", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, "garbage");
