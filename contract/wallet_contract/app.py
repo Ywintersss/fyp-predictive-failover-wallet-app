@@ -33,6 +33,8 @@ E = ErrorCode
 
 app = FastAPI(
     title="Wallet API",
+    # The HTTP API's version. Independent of the package version in pyproject.toml;
+    # it changes only when a route changes. Changing it changes openapi.json.
     version="0.1.0",
     description="Public contract for the FYP wallet UI. Money is always a decimal string.",
 )
