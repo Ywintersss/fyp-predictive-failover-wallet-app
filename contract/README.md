@@ -14,6 +14,22 @@ uv run python scripts/export_openapi.py
 
 Commit `openapi.json` with the model change that caused it. Running the export on an unchanged contract leaves no git diff. `tests/test_export.py` fails if the committed file is stale. After regenerating, run `npm run gen:api` in `frontend/`.
 
+## Events module
+
+`wallet_contract/events.py` holds what the services and the Load Generator share for measurement: the `EventEnvelope` model (D108), the header names `X-Run-Id` and `X-Request-Id`, run ID helpers (D110) and `to_json_line` (D111). Services print one envelope per line to stdout. Events explain outcomes and are never used to compute a metric.
+
+The module imports only the standard library and pydantic, never FastAPI. It is not part of `openapi.json`. The header parsers never raise: a malformed header becomes `null` on the event, never a failed request. `schema_version` is the version of an event line's shape and is independent of the package version.
+
+## Installing from another repository
+
+Each release is an annotated tag `contract-vX.Y.Z`. Install it with `uv` as a Git dependency from the `contract` subdirectory (D112):
+
+```bash
+uv add "wallet-contract @ git+ssh://git@github.com/Ywintersss/fyp-predictive-failover-wallet-app.git@contract-v0.2.0#subdirectory=contract"
+```
+
+A tag is never moved once pushed. A fix is a new patch version with a new tag. The FastAPI app's `version` in `app.py` is the HTTP API's own version and does not follow the package version.
+
 ## Contract rules
 
 1. Money is a decimal string on the wire. Requests accept up to 2 decimal places (`"250.50"`). Responses always carry 4 (`"250.5000"`), matching `NUMERIC(19,4)`. JSON numbers are rejected.
