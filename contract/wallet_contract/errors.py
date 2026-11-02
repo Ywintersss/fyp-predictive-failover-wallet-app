@@ -55,6 +55,7 @@ def make_error(code: ErrorCode, message: str, request_id: str | None = None) -> 
             code=code,
             message=message,
             retryable=RETRYABLE[code],
-            request_id=request_id or uuid.uuid4().hex,
+            # Canonical hyphenated UUID, the one request ID format system-wide (decided 2 Nov 2026).
+            request_id=request_id or str(uuid.uuid4()),
         )
     )

@@ -1,3 +1,5 @@
+import uuid
+
 import pytest
 from pydantic import ValidationError
 
@@ -41,9 +43,18 @@ def test_make_error_produces_the_envelope_shape() -> None:
     }
 
 
-def test_make_error_generates_a_request_id_when_missing() -> None:
-    body = make_error(ErrorCode.INTERNAL_ERROR, "x")
-    assert len(body.error.request_id) == 32
+def test_make_error_generates_a_canonical_request_id_when_missing() -> None:
+    # One request ID format everywhere: the canonical hyphenated UUID (decided 2 Nov 2026).
+    request_id = make_error(ErrorCode.INTERNAL_ERROR, "x").error.request_id
+    assert len(request_id) == 36
+    parsed = uuid.UUID(request_id)
+    assert parsed.version == 4
+    assert str(parsed) == request_id
+
+
+def test_make_error_keeps_an_explicit_request_id_unchanged() -> None:
+    given = "3F2B8C1E-4D5A-4E6F-9A7B-1C2D3E4F5A6B"
+    assert make_error(ErrorCode.INTERNAL_ERROR, "x", request_id=given).error.request_id == given
 
 
 def test_envelope_rejects_unknown_codes() -> None:
