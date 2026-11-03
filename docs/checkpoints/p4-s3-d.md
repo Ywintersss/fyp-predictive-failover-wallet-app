@@ -1,10 +1,10 @@
 # P4-S3 checkpoint: Phase D and exit check (stop 3)
 
-2026-11-04. Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`. Tag `p4-s3-backend` (annotated) follows once the two pending items in Section 4 are confirmed.
+2026-11-04. Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`. Tag `p4-s3-backend` (annotated) on the commit that completes this report (p4-s3/21).
 
 ## 1. Summary
 
-The services image is built by CI for `linux/amd64` and `linux/arm64` and pushed to ECR Public as `public.ecr.aws/i6w7o2q3/fyp/wallet-services:0.1.0-b38d8b3`, index digest `sha256:82f320065dc62c44d0d7f1e35926390a4353268eb15dba15ef9acb95560d8d93`. The first CI run failed at the OIDC login, because the token's `sub` did not match the role's trust policy. The user fixed the policy in AWS, and the next run was green. Exit checks 1, 3 and 4 pass. Check 2 passes on the service side, and its PgBouncer `SHOW POOLS` part is waiting on the user. Check 5 is waiting on the user's run log.
+The services image is built by CI for `linux/amd64` and `linux/arm64` and pushed to ECR Public as `public.ecr.aws/i6w7o2q3/fyp/wallet-services:0.1.0-b38d8b3`, index digest `sha256:82f320065dc62c44d0d7f1e35926390a4353268eb15dba15ef9acb95560d8d93`. The first CI run failed at the OIDC login, because the token's `sub` did not match the role's trust policy. The user fixed the policy in AWS, and the next run was green. All five exit checks pass.
 
 **Pin this:**
 
@@ -37,7 +37,8 @@ The services image is built by CI for `linux/amd64` and `linux/arm64` and pushed
 | D5 Push `main`, `contract-v0.3.0`, `p4-s3-b-db`, `p4-s3-c-services` | `3533a65..9d55fc7` |
 | Temporary OIDC claims step (CC-097) | `b38d8b3` p4-s3/18 |
 | Temporary step removed, `[skip ci]` (CC-098) | `d444c55` p4-s3/19 |
-| Stop 3 report | this commit, p4-s3/20 |
+| Stop 3 report | `0dc926c` p4-s3/20 |
+| Exit check completed, rulings recorded | p4-s3/21, tagged `p4-s3-backend` |
 
 The user gave the go-ahead for the D5 push ("push contract-v0.3.0 in D5") and for both CI fix commits.
 
@@ -55,10 +56,10 @@ The user gave the go-ahead for the D5 push ("push contract-v0.3.0 in D5") and fo
 |---|---|---|
 | 1 | `db-init` twice: second `init.completed` all zero, B4 snapshot identical | Pass: `test_second_run_changes_nothing` PASSED (2026-11-04 run) |
 | 2 | `curl` transfer through both services on Windows, row and balances seen through HAProxy as `wallet_owner`, primary | Pass (output below) |
-| 2 | `routing-check.sh pgbouncer`: `SHOW POOLS` lists `wallet_rw` with `wallet_writer` | **Pending: run by the user** |
+| 2 | `SHOW POOLS` lists `wallet_rw` with `wallet_writer` | Pass: run by the user from `patroni-0` against PgBouncer (output below) |
 | 3 | Contract, unit and database tests | Pass: contract `195 passed`; services `160 passed` (147 unit, 13 database); database tests on `ProactorEventLoop` |
 | 4 | Index lists both platforms; `self-check` on both | Pass: `imagetools inspect` lists `linux/amd64`, `linux/arm64` (plus two attestation manifests). CI's smoke step passed in the green run; I also ran `self-check` on each platform's own manifest digest (output below) |
-| 5 | CI log shows `contract/ matches contract-v0.3.0` | **Pending: the user's run log.** The `test` job is green, and the guard prints that line only on success, so it is expected (inferred) |
+| 5 | CI log shows `contract/ matches contract-v0.3.0` | Pass: the user read the line in the `b38d8b3` run log |
 
 Check 2 output:
 
@@ -70,6 +71,26 @@ pg_is_in_recovery False
 row: kind transfer, amount 40.0000, currency MYR, from_balance_after 9960.0000, to_balance_after 10040.0000
 Seed account 0008  9960.0000  |  Seed account 0009  10040.0000
 ```
+
+Check 2, PgBouncer side (run by the user; the `pgbouncer_stats` password was read from the Secret into a variable and passed on stdin, never printed):
+
+```
+SHOW POOLS
+ database  |     user      | cl_active | cl_waiting | sv_active | sv_idle | sv_used | maxwait |  pool_mode
+-----------+---------------+-----------+------------+-----------+---------+---------+---------+-------------
+ pgbouncer | pgbouncer     |         1 |          0 |         0 |       0 |       0 |       0 | statement
+ wallet_ro | wallet_reader |         0 |          0 |         0 |       0 |       0 |       0 | transaction
+ wallet_rw | wallet_writer |         0 |          0 |         0 |       0 |       0 |       0 | transaction
+
+SHOW STATS
+ database  | total_xact_count | total_query_count | total_client_parse_count | total_server_parse_count | total_bind_count | total_client_login_count
+-----------+------------------+-------------------+--------------------------+--------------------------+------------------+--------------------------
+ pgbouncer |                3 |                 3 |                        0 |                        0 |                0 |                        3
+ wallet_ro |                8 |                 8 |                        0 |                        0 |                0 |                        4
+ wallet_rw |             2390 |              5347 |                        0 |                        0 |                0 |                      131
+```
+
+Columns trimmed; the full output is in the conversation that recorded this report. `wallet_rw` runs as `wallet_writer` in transaction mode and carried 2,390 transactions, 5,347 queries and 131 client logins from this step's tests and `curl` runs. Client and server parse counts are zero: no named prepared statement reached PgBouncer, consistent with `statement_cache_size=0` (D123).
 
 Check 4 output:
 
@@ -93,10 +114,20 @@ linux/arm64 sha256:0202d48f...e599  {"failed": [], "machine": "aarch64", "migrat
 
 Nothing in Phase D changes timeouts, retries or pooling.
 
+Rulings on the open items, 2026-11-04 (one notes entry each):
+
+| Ruling | Entry |
+|---|---|
+| (a) The bounded deadlock test is accepted (CC-091). | CC-099 |
+| (b) `max_inactive_connection_lifetime` stays at asyncpg's default of 300 s, as a deliberate choice, not an oversight. | CC-100 |
+| (c) The from-scratch `db-init` path will be proven by the step 4 hook Job's first run on a rebuilt cluster. No action in step 3. | CC-101 |
+| (d) The `starlette==1.7.0` constraint stays. | CC-102 |
+| (e) The image pinned for step 4 is `0.1.0-b38d8b3`, index digest `sha256:82f320065dc62c44d0d7f1e35926390a4353268eb15dba15ef9acb95560d8d93`, with no rerun of the workflow. | CC-103 |
+| (f) The user replaced this repository's `sub` value in the CI role's trust policy with the `@id` form, and confirmed the temporary step printed only decoded claims. | CC-104 |
+
 ## 7. Questions for Claude
 
-1. CC-091 is still open: the asyncpg idle-close default (`max_inactive_connection_lifetime=300`) and the bounded deadlock test.
-2. The OIDC `sub` now carries an `@id` suffix on the repository name for this repository. Should the infrastructure repository's trust policies and its own workflows be checked for the same format before step 4?
+None open. CC-091 is settled by rulings (a) and (b).
 
 ## 8. Environment variables for the step 4 chart
 
@@ -114,4 +145,4 @@ Commands: `account`, `transaction`, `db-init`, `self-check`. Health: `GET /healt
 
 ## 9. Notes entries
 
-CC-093 to CC-098 in `docs/dev-notes/p4-s3.md`. Step 3 used CC-078 to CC-098.
+CC-093 to CC-104 in `docs/dev-notes/p4-s3.md`. Step 3 used CC-078 to CC-104.
