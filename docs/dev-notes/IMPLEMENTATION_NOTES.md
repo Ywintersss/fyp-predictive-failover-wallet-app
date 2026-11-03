@@ -1,9 +1,9 @@
 # Implementation notes
 
 ## Current state
-- Phase: P4-S3 (thin backend), Phase A in progress (2026-11-03). Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`
-- Last checkpoint: P4-S2 Phase B (2026-11-02), approved. `contract-v0.2.0` on `28a46eb` and `p4-s2-contract` on `3533a65` exist
-- Waiting on the user: nothing yet
+- Phase: P4-S3 (thin backend), stop 1 reached (2026-11-04). Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`. `contract-v0.3.0` on `ddea252`, not pushed
+- Last checkpoint: P4-S3 stop 1 (Phases A and B), report in `docs/checkpoints/p4-s3-b.md`, tag `p4-s3-b-db`
+- Waiting on the user: go-ahead for Phase C
 - Open review items: none
 
 ## Entries
