@@ -84,3 +84,39 @@ def test_step_6_commands_exit_2(command: str, capsys: pytest.CaptureFixture[str]
 def test_unknown_or_missing_command_exits_2(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(argv) == 2
     assert "usage" in capsys.readouterr().err.lower()
+
+
+SERVICE_ENV = {"WALLET_POOL_HOST": "localhost", "WALLET_POOL_PORT": "6432", "WALLET_WRITER_PASSWORD": "pw-secret"}
+
+
+@pytest.mark.parametrize(("command", "default_extra"), [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"})])
+def test_service_commands_start_uvicorn_with_explicit_settings(
+    command: str, default_extra: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for key, value in {**SERVICE_ENV, **default_extra, "WALLET_PORT": "8002"}.items():
+        monkeypatch.setenv(key, value)
+    calls: list[dict[str, object]] = []
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: calls.append(kwargs))
+    assert cli.main([command]) == 0
+    assert calls == [
+        {"host": "0.0.0.0", "port": 8002, "loop": "asyncio", "http": "h11", "workers": 1, "access_log": False, "lifespan": "on"}
+    ]
+
+
+def test_transaction_command_refuses_a_missing_account_url(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for key, value in SERVICE_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("WALLET_ACCOUNT_URL", raising=False)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
+    assert cli.main(["transaction"]) == 1
+    err = capsys.readouterr().err
+    assert "WALLET_ACCOUNT_URL" in err and "pw-secret" not in err
+
+
+def test_service_command_refuses_missing_password(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("WALLET_POOL_HOST", "localhost")
+    monkeypatch.setenv("WALLET_POOL_PORT", "6432")
+    monkeypatch.delenv("WALLET_WRITER_PASSWORD", raising=False)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
+    assert cli.main(["account"]) == 1
+    assert "WALLET_WRITER_PASSWORD" in capsys.readouterr().err

@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import uvicorn
+
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATION_FILE_RE = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.sql$")
 
@@ -87,6 +89,33 @@ def _db_init() -> int:
     return 0
 
 
+def _serve(command: str) -> int:
+    """Start one service under uvicorn with every setting written out (brief rule 9, C1, item 10)."""
+    from wallet_services.settings import SettingsError, load_service_settings
+
+    is_transaction = command == "transaction"
+    try:
+        settings = load_service_settings(need_account_url=is_transaction)
+    except SettingsError as exc:
+        print(f"{command}: {exc}", file=sys.stderr)
+        return 1
+    if is_transaction:
+        from wallet_services.transaction.app import create_app
+    else:
+        from wallet_services.account.app import create_app
+    uvicorn.run(
+        create_app(settings),
+        host="0.0.0.0",  # noqa: S104  # the container's only interface; the Deployment decides exposure
+        port=settings.port,
+        loop="asyncio",  # never uvloop
+        http="h11",
+        workers=1,
+        access_log=False,
+        lifespan="on",
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
@@ -97,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         return _self_check()
     if command == "db-init":
         return _db_init()
+    if command in {"account", "transaction"}:
+        return _serve(command)
     if command in STEP_6_COMMANDS:
         print(f"{command}: built in services phase step 6", file=sys.stderr)
         return 2
