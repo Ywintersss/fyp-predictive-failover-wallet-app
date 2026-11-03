@@ -65,6 +65,28 @@ def _self_check() -> int:
     return 0 if ok else 1
 
 
+def _db_init() -> int:
+    # Imported here: dbinit imports MIGRATIONS_DIR from this module.
+    import asyncio
+
+    from wallet_services import dbinit, events
+    from wallet_services.settings import SettingsError, load_init_settings
+
+    events.set_service("db-init")
+    try:
+        settings = load_init_settings()
+    except SettingsError as exc:
+        events.emit("init.failed", step="settings", exception=type(exc).__name__, sqlstate=None)
+        print(f"db-init: {exc}", file=sys.stderr)
+        return 1
+    try:
+        asyncio.run(dbinit.run(settings))
+    except Exception as exc:  # noqa: BLE001  # init.failed was already emitted with the details
+        print(f"db-init failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 1:
@@ -73,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
     command = args[0]
     if command == "self-check":
         return _self_check()
+    if command == "db-init":
+        return _db_init()
     if command in STEP_6_COMMANDS:
         print(f"{command}: built in services phase step 6", file=sys.stderr)
         return 2
