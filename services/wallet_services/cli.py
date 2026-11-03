@@ -1,0 +1,84 @@
+"""Entry point `wallet-services <command>`. The image's ENTRYPOINT; the command picks what runs (D121)."""
+
+import importlib.metadata
+import importlib.util
+import json
+import platform
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+MIGRATION_FILE_RE = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.sql$")
+
+USAGE = "usage: wallet-services {account|transaction|db-init|self-check|query|notification}"
+STEP_6_COMMANDS = {"query", "notification"}
+
+
+def _python_version() -> str:
+    return platform.python_version()
+
+
+def _contract_version() -> str:
+    return importlib.metadata.version("wallet-contract")
+
+
+def _module_importable(name: str) -> bool:
+    return importlib.util.find_spec(name) is not None
+
+
+def migration_files(directory: Path) -> list[str]:
+    """Names of the numbered migration files in `directory`, in apply order."""
+    if not directory.is_dir():
+        return []
+    return sorted(p.name for p in directory.iterdir() if p.is_file() and MIGRATION_FILE_RE.fullmatch(p.name))
+
+
+def run_self_check(migrations_dir: Path | None = None) -> tuple[bool, dict[str, Any]]:
+    """Check the image's runtime: Python 3.13, contract 0.3.0, no uvloop, migrations shipped."""
+    migrations = migration_files(migrations_dir if migrations_dir is not None else MIGRATIONS_DIR)
+    report: dict[str, Any] = {
+        "python": _python_version(),
+        "wallet_contract": _contract_version(),
+        "uvloop_importable": _module_importable("uvloop"),
+        "migrations": migrations,
+        "machine": platform.machine(),
+    }
+    failed = []
+    if not report["python"].startswith("3.13"):
+        failed.append("python")
+    if report["wallet_contract"] != "0.3.0":
+        failed.append("wallet_contract")
+    if report["uvloop_importable"]:
+        failed.append("uvloop")
+    if not migrations:
+        failed.append("migrations")
+    report["failed"] = failed
+    report["ok"] = not failed
+    return not failed, report
+
+
+def _self_check() -> int:
+    ok, report = run_self_check(MIGRATIONS_DIR)
+    print(json.dumps(report, sort_keys=True))
+    return 0 if ok else 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    command = args[0]
+    if command == "self-check":
+        return _self_check()
+    if command in STEP_6_COMMANDS:
+        print(f"{command}: built in services phase step 6", file=sys.stderr)
+        return 2
+    print(USAGE, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
