@@ -101,6 +101,19 @@ jobs:
       - name: Check out the pushed commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
+      # TEMPORARY (CC-097): shows the OIDC claims STS compares with the trust policy.
+      # Prints the decoded claims only; the token itself is masked and never printed.
+      # Remove once the AssumeRoleWithWebIdentity failure is understood.
+      - name: TEMP show OIDC token claims
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r '.value')
+          echo "::add-mask::$token"
+          payload=$(cut -d. -f2 <<< "$token" | tr '_-' '/+')
+          while (( ${#payload} % 4 )); do payload="${payload}="; done
+          base64 -d <<< "$payload" \
+            | jq '{sub, aud, iss, repository, repository_owner, ref, event_name, job_workflow_ref, environment}'
+
       - name: Check the AWS variables are set
         env:
           ROLE: ${{ vars.AWS_CI_ROLE_ARN }}
