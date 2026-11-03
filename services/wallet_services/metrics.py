@@ -1,5 +1,9 @@
 """Prometheus metrics (brief C1, item 8). No label ever carries an ID."""
 
-from prometheus_client import Counter
+from prometheus_client import Counter, Histogram
 
+REQUESTS = Counter("wallet_requests", "HTTP requests by route template and status.", ["route", "status"])
+REQUEST_SECONDS = Histogram("wallet_request_seconds", "HTTP request duration by route template.", ["route"])
+DB_ERRORS = Counter("wallet_db_errors", "Database failures by the error code they produced.", ["code"])
+UPSTREAM_ERRORS = Counter("wallet_upstream_errors", "Failed Account Service calls by reason.", ["reason"])
 EVENTS_DROPPED = Counter("wallet_events_dropped", "Event lines that could not be built or written.")
