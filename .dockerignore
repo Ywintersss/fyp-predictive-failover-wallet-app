@@ -1,0 +1,10 @@
+# Allow-list: the image needs only contract/ and services/ (brief D1).
+# Everything else (frontend/node_modules, docs, .git, scratch dirs) stays out of the build context.
+*
+!contract/
+!services/
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/dist
