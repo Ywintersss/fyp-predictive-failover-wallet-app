@@ -19,7 +19,8 @@ Prototype wallet for a final year project on proactive database failover. The br
 
 - `contract/`: Python package. Pydantic models, stub FastAPI app, generated `openapi.json`. See `contract/CLAUDE.md`.
 - `frontend/`: React 19 + Vite + TanStack Query. Types generated from `contract/openapi.json`. See `frontend/CLAUDE.md`.
-- `docs/`: brief and dev notes. `services/` in the brief's layout does not exist yet.
+- `services/`: uv project for the real services and `db-init`, depending on `../contract`. Built from `docs/briefs/CC_Brief_P4_S3_Backend.md`, which supersedes `docs/CC_KICKOFF.md` Section 10, items 1 and 2 (real services and database code are in scope).
+- `docs/`: briefs (`docs/briefs/`), checkpoint reports (`docs/checkpoints/`) and dev notes.
 
 A contract change flows one way: edit models, then `uv run python scripts/export_openapi.py` in `contract/`, then `npm run gen:api` in `frontend/`. Commit both generated files with the change.
 
