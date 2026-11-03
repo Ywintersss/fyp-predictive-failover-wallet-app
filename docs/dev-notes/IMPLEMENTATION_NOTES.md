@@ -1,9 +1,9 @@
 # Implementation notes
 
 ## Current state
-- Phase: P4-S3 (thin backend), stop 2 reached (2026-11-04). Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`. `contract-v0.3.0` on `ddea252`, not pushed
-- Last checkpoint: P4-S3 stop 2 (Phase C), report in `docs/checkpoints/p4-s3-c.md`, tag `p4-s3-c-services`
-- Waiting on the user: go-ahead for Phase D
+- Phase: P4-S3 (thin backend), stop 3 reached (2026-11-04). Brief: `docs/briefs/CC_Brief_P4_S3_Backend.md`. `contract-v0.3.0` on `ddea252`, pushed. Image `fyp/wallet-services:0.1.0-b38d8b3`, index `sha256:82f32006...8d93`
+- Last checkpoint: P4-S3 stop 3 (Phase D), report in `docs/checkpoints/p4-s3-d.md`; tag `p4-s3-backend` after the two pending exit-check items
+- Waiting on the user: `SHOW POOLS` from `routing-check.sh pgbouncer`, and the guard line from the green run log
 - Open review items: CC-091 (pool defaults, bounded deadlock test)
 
 ## Entries
