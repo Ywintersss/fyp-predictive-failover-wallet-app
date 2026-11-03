@@ -20,12 +20,16 @@ Commit `openapi.json` with the model change that caused it. Running the export o
 
 The module imports only the standard library and pydantic, never FastAPI. It is not part of `openapi.json`. The header parsers never raise: a malformed header becomes `null` on the event, never a failed request. `schema_version` is the version of an event line's shape and is independent of the package version.
 
+## Seed module
+
+`wallet_contract/seed.py` holds the seed account IDs that `db-init` writes and the Load Generator targets (D116, D117): `SEED_ACCOUNT_NAMESPACE`, `SEED_ACCOUNT_COUNT` (1,000), `seed_account_name(n)` (`acct-0001` to `acct-1000`) and `seed_account_id(n)` (a UUIDv5). It imports only the standard library.
+
 ## Installing from another repository
 
 Each release is an annotated tag `contract-vX.Y.Z`. Install it with `uv` as a Git dependency from the `contract` subdirectory (D112):
 
 ```bash
-uv add "wallet-contract @ git+ssh://git@github.com/Ywintersss/fyp-predictive-failover-wallet-app.git@contract-v0.2.0#subdirectory=contract"
+uv add "wallet-contract @ git+ssh://git@github.com/Ywintersss/fyp-predictive-failover-wallet-app.git@contract-v0.3.0#subdirectory=contract"
 ```
 
 A tag is never moved once pushed. A fix is a new patch version with a new tag. The FastAPI app's `version` in `app.py` is the HTTP API's own version and does not follow the package version.
@@ -50,7 +54,7 @@ These are settled. The real services must follow them.
 6. N1 runs after the response. The Transaction Service commits, returns 201, and then calls `POST /internal/notifications` through FastAPI `BackgroundTasks` with a 2s timeout and no retry. A failure is logged and counted in `notifications_dropped_total`. It never changes the transfer result. A notification lost between commit and call is an accepted limitation, stated in the methodology.
 7. Query endpoints read from the replica only. T3 reads from the primary.
 8. L1 (`/api/loadgen/status`) never touches a database.
-9. `/healthz` never touches a database. Connection pool pre-ping is allowed and is stated in the methodology.
+9. `/healthz` never touches a database. There is no connection pool pre-ping (D113): a dead connection fails the request that uses it.
 10. All timestamps are `TIMESTAMPTZ`. Monthly summaries (Q5) use `Asia/Kuala_Lumpur` month boundaries.
 11. S1 is served by each service at its own exact path, `GET /api/status/{service}`, and Ingress routes each one by exact match (G9). A down database returns 200 with `db_reachable: false`.
 12. Q6 stops at 10,000 rows and, when it does, ends the file with the line `# truncated at 10000 rows` (G6).
