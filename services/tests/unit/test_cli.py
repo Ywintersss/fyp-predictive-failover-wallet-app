@@ -113,14 +113,22 @@ def test_transaction_command_refuses_a_missing_account_url(monkeypatch: pytest.M
     assert "WALLET_ACCOUNT_URL" in err and "pw-secret" not in err
 
 
-def test_service_command_refuses_missing_password(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setenv("WALLET_POOL_HOST", "localhost")
-    monkeypatch.setenv("WALLET_POOL_PORT", "6432")
+@pytest.mark.parametrize(("command", "extra"), [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"})])
+def test_writer_commands_refuse_a_missing_writer_password(
+    command: str, extra: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for key, value in {"WALLET_POOL_HOST": "localhost", "WALLET_POOL_PORT": "6432", **extra}.items():
+        monkeypatch.setenv(key, value)
     monkeypatch.delenv("WALLET_WRITER_PASSWORD", raising=False)
     monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
-    assert cli.main(["account"]) == 1
+    assert cli.main([command]) == 1
     assert "WALLET_WRITER_PASSWORD" in capsys.readouterr().err
 
+
+def test_dispatch_table_lists_each_command_and_what_it_requires() -> None:
+    assert cli.SERVICES["account"].requires == ("WALLET_WRITER_PASSWORD",)
+    assert set(cli.SERVICES["transaction"].requires) >= {"WALLET_WRITER_PASSWORD", "WALLET_ACCOUNT_URL"}
+    assert all(spec.module.startswith("wallet_services.") for spec in cli.SERVICES.values())
 
 RESET_ENV = {
     "WALLET_INIT_HOST": "localhost",

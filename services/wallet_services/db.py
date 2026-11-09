@@ -9,7 +9,7 @@ from typing import Final
 import asyncpg
 from wallet_contract.errors import ErrorCode
 
-from wallet_services.settings import POOL_DB_RW, WRITER_ROLE, ServiceSettings
+from wallet_services.settings import POOL_DB_RO, POOL_DB_RW, READER_ROLE, WRITER_ROLE, ServiceSettings
 
 CONNECT_TIMEOUT_S: Final = 2
 ACQUIRE_TIMEOUT_S: Final = 2
@@ -31,20 +31,30 @@ async def no_reset(_conn: asyncpg.Connection) -> None:
     """
 
 
-async def create_writer_pool(settings: ServiceSettings) -> asyncpg.Pool:
-    """The `wallet_writer` pool on PgBouncer's `wallet_rw`. Opens no connection at start-up."""
+async def _create_pool(settings: ServiceSettings, *, user: str, database: str, password: str) -> asyncpg.Pool:
+    """Opens no connection at start-up. `password` is a plain str, so None never reaches asyncpg."""
     return await asyncpg.create_pool(
         host=settings.pool_host,
         port=settings.pool_port,
-        user=WRITER_ROLE,
-        database=POOL_DB_RW,
-        password=settings.writer_password,
+        user=user,
+        database=database,
+        password=password,
         min_size=0,
         max_size=POOL_MAX_SIZE,
         timeout=CONNECT_TIMEOUT_S,
         statement_cache_size=0,
         reset=no_reset,
     )
+
+
+async def create_writer_pool(settings: ServiceSettings, password: str) -> asyncpg.Pool:
+    """The `wallet_writer` pool on PgBouncer's `wallet_rw`: the primary."""
+    return await _create_pool(settings, user=WRITER_ROLE, database=POOL_DB_RW, password=password)
+
+
+async def create_reader_pool(settings: ServiceSettings, password: str) -> asyncpg.Pool:
+    """The `wallet_reader` pool on PgBouncer's `wallet_ro`: a replica (D114). Same settings as the writer pool."""
+    return await _create_pool(settings, user=READER_ROLE, database=POOL_DB_RO, password=password)
 
 
 def classify_db_error(exc: BaseException, *, commit_sent: bool = False) -> ErrorCode:

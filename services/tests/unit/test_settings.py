@@ -49,24 +49,51 @@ def test_bad_port_names_variable_not_value() -> None:
 def test_service_settings_defaults() -> None:
     loaded = settings.load_service_settings(SERVICE_ENV)
     assert (loaded.pool_host, loaded.pool_port, loaded.port) == ("localhost", 6432, 8000)
-    assert loaded.account_url is None
+    assert (loaded.account_url, loaded.notification_url, loaded.reader_password) == (None, None, None)
+    assert loaded.writer_password == "writer-secret-value"
 
 
-def test_service_settings_port_and_account_url() -> None:
-    loaded = settings.load_service_settings({**SERVICE_ENV, "WALLET_PORT": "8002"}, need_account_url=False)
-    assert loaded.port == 8002
+def test_service_settings_port() -> None:
+    assert settings.load_service_settings({**SERVICE_ENV, "WALLET_PORT": "8002"}).port == 8002
 
 
-def test_transaction_service_requires_account_url() -> None:
-    with pytest.raises(settings.SettingsError, match="WALLET_ACCOUNT_URL"):
-        settings.load_service_settings(SERVICE_ENV, need_account_url=True)
-    loaded = settings.load_service_settings({**SERVICE_ENV, "WALLET_ACCOUNT_URL": "http://localhost:8001"}, need_account_url=True)
-    assert loaded.account_url == "http://localhost:8001"
+def test_service_passwords_and_urls_are_optional_until_required() -> None:
+    # Least privilege: each command requires only what it uses (CC-106, item 1).
+    loaded = settings.load_service_settings({"WALLET_POOL_HOST": "localhost", "WALLET_POOL_PORT": "6432"})
+    assert (loaded.writer_password, loaded.reader_password, loaded.account_url, loaded.notification_url) == (None,) * 4
+
+
+@pytest.mark.parametrize(
+    "variable", ["WALLET_ACCOUNT_URL", "WALLET_NOTIFICATION_URL", "WALLET_WRITER_PASSWORD", "WALLET_READER_PASSWORD"]
+)
+def test_a_required_variable_is_named_when_missing(variable: str) -> None:
+    env = {k: v for k, v in SERVICE_ENV.items() if k != variable}
+    with pytest.raises(settings.SettingsError, match=variable):
+        settings.load_service_settings(env, require={variable})
+
+
+def test_required_values_are_read() -> None:
+    env = {**SERVICE_ENV, "WALLET_ACCOUNT_URL": "http://a.test", "WALLET_NOTIFICATION_URL": "http://n.test",
+           "WALLET_READER_PASSWORD": "reader-secret-value"}
+    loaded = settings.load_service_settings(env, require=set(env) - {"WALLET_POOL_HOST", "WALLET_POOL_PORT"})
+    assert (loaded.account_url, loaded.notification_url) == ("http://a.test", "http://n.test")
+    assert loaded.reader_password == "reader-secret-value"
+
+
+def test_requiring_an_unknown_variable_is_a_programming_error() -> None:
+    with pytest.raises(ValueError, match="WALLET_NOPE"):
+        settings.load_service_settings(SERVICE_ENV, require={"WALLET_NOPE"})
+
+
+def test_need_returns_the_value_or_names_the_variable() -> None:
+    assert settings.need("x", "WALLET_WRITER_PASSWORD") == "x"
+    with pytest.raises(settings.SettingsError, match="WALLET_WRITER_PASSWORD"):
+        settings.need(None, "WALLET_WRITER_PASSWORD")
 
 
 def test_repr_hides_passwords() -> None:
     assert "secret" not in repr(settings.load_init_settings(INIT_ENV))
-    assert "secret" not in repr(settings.load_service_settings(SERVICE_ENV))
+    assert "secret" not in repr(settings.load_service_settings({**SERVICE_ENV, "WALLET_READER_PASSWORD": "reader-secret"}))
 
 
 RESET_ENV = {

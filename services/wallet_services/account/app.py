@@ -15,9 +15,9 @@ from wallet_services import events
 from wallet_services.common import base_app, report_db_failure
 from wallet_services.db import ACQUIRE_TIMEOUT_S, classify_db_error, create_writer_pool, status_for
 from wallet_services.errors import ApiError
-from wallet_services.settings import ServiceSettings
+from wallet_services.settings import ServiceSettings, need
 
-PoolFactory = Callable[[ServiceSettings], Awaitable[Any]]
+PoolFactory = Callable[[ServiceSettings, str], Awaitable[Any]]
 
 _SELECT_ACCOUNT = "SELECT id, owner_name, currency, balance, created_at, updated_at FROM accounts WHERE id = $1"
 
@@ -34,11 +34,12 @@ def account_response(row: Any) -> JSONResponse:
 
 def create_app(settings: ServiceSettings, *, pool_factory: PoolFactory = create_writer_pool) -> FastAPI:
     events.set_service(ServiceName.ACCOUNT.value)
+    password = need(settings.writer_password, "WALLET_WRITER_PASSWORD")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # min_size=0: start-up never waits for the database.
-        app.state.pool = await pool_factory(settings)
+        app.state.pool = await pool_factory(settings, password)
         events.emit("service.started", port=settings.port)
         try:
             yield

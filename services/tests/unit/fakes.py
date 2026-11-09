@@ -53,7 +53,7 @@ class FakePool:
 
 
 def factory(pool: FakePool) -> Any:
-    async def make(_settings: ServiceSettings) -> FakePool:
+    async def make(_settings: ServiceSettings, _password: str) -> FakePool:
         return pool
 
     return make

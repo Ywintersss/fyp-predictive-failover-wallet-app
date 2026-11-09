@@ -16,10 +16,10 @@ from wallet_services.common import base_app
 from wallet_services.db import create_writer_pool
 from wallet_services.errors import ApiError
 from wallet_services.http import make_client
-from wallet_services.settings import ServiceSettings
+from wallet_services.settings import ServiceSettings, need
 from wallet_services.transaction.logic import check_accounts, run_transfer
 
-PoolFactory = Callable[[ServiceSettings], Awaitable[Any]]
+PoolFactory = Callable[[ServiceSettings, str], Awaitable[Any]]
 
 
 def _report(error: ApiError) -> None:
@@ -43,13 +43,12 @@ def create_app(
     transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     events.set_service(ServiceName.TRANSACTION.value)
-    if settings.account_url is None:
-        raise ValueError("the Transaction Service needs WALLET_ACCOUNT_URL")
-    account_url = settings.account_url
+    account_url = need(settings.account_url, "WALLET_ACCOUNT_URL")
+    password = need(settings.writer_password, "WALLET_WRITER_PASSWORD")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.pool = await pool_factory(settings)
+        app.state.pool = await pool_factory(settings, password)
         app.state.client = make_client(account_url, transport=transport)
         events.emit("service.started", port=settings.port)
         try:

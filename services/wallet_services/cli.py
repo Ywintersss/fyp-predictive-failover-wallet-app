@@ -1,13 +1,15 @@
 """Entry point `wallet-services <command>`. The image's ENTRYPOINT; the command picks what runs (D121)."""
 
+import importlib
 import importlib.metadata
 import importlib.util
 import json
 import platform
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import uvicorn
 
@@ -16,6 +18,21 @@ MIGRATION_FILE_RE = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.sql$")
 
 USAGE = "usage: wallet-services {account|transaction|query|notification|db-init|db-reset|self-check}"
 STEP_6_COMMANDS = {"query", "notification"}
+
+
+@dataclass(frozen=True)
+class ServiceSpec:
+    """One served command: the module holding its `create_app`, and the variables it cannot start without."""
+
+    module: str
+    requires: tuple[str, ...]
+
+
+# Least privilege: each service requires only the credentials and URLs it uses (CC-106, item 1).
+SERVICES: Final = {
+    "account": ServiceSpec("wallet_services.account.app", ("WALLET_WRITER_PASSWORD",)),
+    "transaction": ServiceSpec("wallet_services.transaction.app", ("WALLET_WRITER_PASSWORD", "WALLET_ACCOUNT_URL")),
+}
 
 
 def _python_version() -> str:
@@ -115,16 +132,13 @@ def _serve(command: str) -> int:
     """Start one service under uvicorn with every setting written out (brief rule 9, C1, item 10)."""
     from wallet_services.settings import SettingsError, load_service_settings
 
-    is_transaction = command == "transaction"
+    spec = SERVICES[command]
     try:
-        settings = load_service_settings(need_account_url=is_transaction)
+        settings = load_service_settings(require=spec.requires)
     except SettingsError as exc:
         print(f"{command}: {exc}", file=sys.stderr)
         return 1
-    if is_transaction:
-        from wallet_services.transaction.app import create_app
-    else:
-        from wallet_services.account.app import create_app
+    create_app = importlib.import_module(spec.module).create_app
     uvicorn.run(
         create_app(settings),
         host="0.0.0.0",  # noqa: S104  # the container's only interface; the Deployment decides exposure
@@ -150,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         return _db_init()
     if command == "db-reset":
         return _db_reset()
-    if command in {"account", "transaction"}:
+    if command in SERVICES:
         return _serve(command)
     if command in STEP_6_COMMANDS:
         print(f"{command}: built in services phase step 6", file=sys.stderr)
