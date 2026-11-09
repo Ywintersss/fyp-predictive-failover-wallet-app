@@ -76,15 +76,28 @@ class RequestContextMiddleware:
         # The helpers never raise: a malformed header becomes None, never a failed request.
         request_id = request_id_from_header(headers.get(REQUEST_ID_HEADER)) or uuid.uuid4()
         run_id = run_id_from_header(headers.get(RUN_ID_HEADER))
-        state = {"status": 500, "started": False}
+        state: dict[str, Any] = {"status": 500, "started": False, "recorded": False}
+        started_at = time.perf_counter()
+
+        def record() -> None:
+            """Count the request and its duration once, with the end time of the moment it is called."""
+            if state["recorded"]:
+                return
+            state["recorded"] = True
+            route = _route_label(scope)
+            REQUESTS.labels(route=route, status=str(state["status"])).inc()
+            REQUEST_SECONDS.labels(route=route).observe(time.perf_counter() - started_at)
 
         async def send_wrapper(message: Message) -> None:
             if message["type"] == "http.response.start":
                 state["status"] = message["status"]
                 state["started"] = True
             await send(message)
+            # D188: the request ends when its last body chunk is sent. Background tasks (N1) run after
+            # this point, inside the app call, and must not count towards the request's time.
+            if message["type"] == "http.response.body" and not message.get("more_body", False):
+                record()
 
-        started_at = time.perf_counter()
         with request_scope(request_id=request_id, run_id=run_id):
             try:
                 await self.app(scope, receive, send_wrapper)
@@ -94,6 +107,5 @@ class RequestContextMiddleware:
                 emit("request.failed", exception=type(exc).__name__)
                 await envelope_response(500, ErrorCode.INTERNAL_ERROR)(scope, receive, send_wrapper)
             finally:
-                route = _route_label(scope)
-                REQUESTS.labels(route=route, status=str(state["status"])).inc()
-                REQUEST_SECONDS.labels(route=route).observe(time.perf_counter() - started_at)
+                # No body was sent (the response never finished): the clock stops here, as before.
+                record()
