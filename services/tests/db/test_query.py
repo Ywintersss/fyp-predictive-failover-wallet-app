@@ -182,3 +182,4 @@ async def test_guard_sql_on_the_primary_says_not_in_recovery(rows: tuple[asyncpg
     conn, _ = rows
     in_recovery, server = await conn.fetchrow(GUARD)
     assert in_recovery is False and isinstance(server, str)
+    assert "/" not in server  # a bare IP, no prefix length

@@ -32,7 +32,7 @@ from wallet_services.settings import ServiceSettings, need
 T = TypeVar("T")
 PoolFactory = Callable[[ServiceSettings, str], Awaitable[Any]]
 
-GUARD: Final = "/* guard */ SELECT pg_is_in_recovery(), inet_server_addr()::text"
+GUARD: Final = "/* guard */ SELECT pg_is_in_recovery(), host(inet_server_addr())"
 CSV_HEADER: Final = ("id", "created_at", "direction", "counterparty_id", "counterparty_name", "amount", "reference")
 TRUNCATED_LINE: Final = f"# truncated at {reads.EXPORT_LIMIT} rows"
 

@@ -36,7 +36,7 @@ class TaggedConn:
     """Answers each statement by its `/* tag */`; records the transaction each statement ran in."""
 
     def __init__(self, answers: dict[str, Any] | None = None, *, recovery: list[bool] | None = None,
-                 server: str = "10.244.0.12/32", error: BaseException | None = None) -> None:
+                 server: str = "10.244.0.12", error: BaseException | None = None) -> None:
         self.answers = answers or {}
         self.recovery = list(recovery if recovery is not None else [True])
         self.server = server

@@ -69,7 +69,7 @@ def test_guard_serves_on_a_replica_refuses_on_the_primary_and_latches_nothing(ca
     assert (first.status_code, refused.status_code, again.status_code) == (200, 503, 200)
     assert refused.json()["error"]["code"] == "DB_UNAVAILABLE"
     (event,) = _events(capsys.readouterr().out, "query.refused")
-    assert event["attrs"] == {"route": "q2", "server": "10.244.0.12/32"}
+    assert event["attrs"] == {"route": "q2", "server": "10.244.0.12"}
     assert _refused() == before + 1
     assert conn.tags() == ["guard", "q2", "guard", "guard", "q2"]  # the refused request never read
     assert (pool.released, pool.held) == (3, 0)
@@ -368,3 +368,10 @@ def test_db_failure_emits_db_failed_with_the_route(make_pool: Callable[[], FakeP
     assert (event["attrs"]["route"], event["attrs"]["phase"]) == ("q7", phase)
     assert event["attrs"]["pool_max"] == 10
     assert pool.held == 0
+
+
+def test_guard_reports_a_bare_ip() -> None:
+    # host() drops the "/32" that inet_server_addr()::text would add (stop 2 review, item 2).
+    from wallet_services.query.app import GUARD
+
+    assert "host(inet_server_addr())" in GUARD and "::text" not in GUARD
