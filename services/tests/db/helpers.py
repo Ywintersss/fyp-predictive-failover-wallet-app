@@ -70,7 +70,7 @@ async def snapshot() -> dict[str, Any]:
     try:
         tables = await conn.fetch(
             "SELECT relname, relacl::text AS acl FROM pg_class WHERE relname = ANY($1::text[]) AND relkind = 'r' ORDER BY 1",
-            ["accounts", "transactions", "schema_migrations"],
+            ["accounts", "transactions", "notifications", "schema_migrations"],
         )
         migrations = await conn.fetch("SELECT version, name, sha256, applied_at FROM schema_migrations ORDER BY version")
         accounts = await conn.fetchrow(

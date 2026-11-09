@@ -57,4 +57,13 @@ def test_plan_refuses_duplicate_versions(tmp_path: Path) -> None:
 
 def test_packaged_migrations_load() -> None:
     files = migrate.load_files()
-    assert [(f.version, f.name) for f in files][0] == (1, "core")
+    assert [(f.version, f.name) for f in files] == [(1, "core"), (2, "notifications_and_indexes")]
+
+
+def test_migration_002_never_builds_an_index_concurrently() -> None:
+    # Migrations run inside a transaction, where CREATE INDEX CONCURRENTLY fails (brief 4.1, item 3).
+    raw = next(f.sql for f in migrate.load_files() if f.version == 2)
+    sql = "\n".join(line.split("--", 1)[0] for line in raw.splitlines())
+    assert "CREATE INDEX" in sql.upper()
+    assert "CONCURRENTLY" not in sql.upper()
+    assert "GRANT DELETE" not in sql.upper() and "DELETE ON" not in sql.upper()

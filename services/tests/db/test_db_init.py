@@ -86,3 +86,27 @@ async def test_record_event_loop() -> None:
     loop = type(asyncio.get_running_loop()).__name__
     print(f"\nevent loop: {loop}")
     assert loop in {"ProactorEventLoop", "_UnixSelectorEventLoop"}
+
+
+async def test_migration_002_table_grants_and_indexes() -> None:
+    assert run_db_init()[0] == 0
+    conn = await connect_init("wallet_owner", "WALLET_OWNER_PASSWORD", "wallet")
+    try:
+        versions = await conn.fetch("SELECT version, name FROM schema_migrations ORDER BY version")
+        assert [(r["version"], r["name"]) for r in versions] == [(1, "core"), (2, "notifications_and_indexes")]
+        grants = await conn.fetch(
+            """SELECT grantee, string_agg(privilege_type, ',' ORDER BY privilege_type) AS privs
+               FROM information_schema.role_table_grants
+               WHERE table_name = 'notifications' AND grantee IN ('wallet_writer', 'wallet_reader')
+               GROUP BY grantee ORDER BY grantee"""
+        )
+        assert [(r["grantee"], r["privs"]) for r in grants] == [
+            ("wallet_reader", "SELECT"), ("wallet_writer", "INSERT,SELECT,UPDATE"),
+        ]
+        indexes = {r["indexname"] for r in await conn.fetch("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")}
+        assert {
+            "accounts_created_at_id_idx", "transactions_from_created_idx", "transactions_to_created_idx",
+            "notifications_account_created_idx", "notifications_transaction_id_account_id_key",
+        } <= indexes
+    finally:
+        await conn.close()
