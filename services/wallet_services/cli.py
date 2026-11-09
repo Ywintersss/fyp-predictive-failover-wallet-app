@@ -17,7 +17,6 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATION_FILE_RE = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.sql$")
 
 USAGE = "usage: wallet-services {account|transaction|query|notification|db-init|db-reset|self-check}"
-STEP_6_COMMANDS = {"notification"}
 
 
 @dataclass(frozen=True)
@@ -33,6 +32,7 @@ SERVICES: Final = {
     "account": ServiceSpec("wallet_services.account.app", ("WALLET_WRITER_PASSWORD",)),
     "transaction": ServiceSpec("wallet_services.transaction.app", ("WALLET_WRITER_PASSWORD", "WALLET_ACCOUNT_URL")),
     "query": ServiceSpec("wallet_services.query.app", ("WALLET_READER_PASSWORD",)),
+    "notification": ServiceSpec("wallet_services.notification.app", ("WALLET_WRITER_PASSWORD",)),
 }
 
 
@@ -167,9 +167,6 @@ def main(argv: list[str] | None = None) -> int:
         return _db_reset()
     if command in SERVICES:
         return _serve(command)
-    if command in STEP_6_COMMANDS:
-        print(f"{command}: built in services phase step 6", file=sys.stderr)
-        return 2
     print(USAGE, file=sys.stderr)
     return 2
 

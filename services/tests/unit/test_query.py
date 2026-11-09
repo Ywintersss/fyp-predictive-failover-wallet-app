@@ -4,8 +4,7 @@ import csv
 import io
 import json
 import uuid
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -15,7 +14,7 @@ from asyncpg import exceptions as pg
 from fastapi.testclient import TestClient
 from prometheus_client import REGISTRY
 
-from tests.unit.fakes import FakePool, factory
+from tests.unit.fakes import FakePool, TaggedConn, factory
 from wallet_services import cursor
 from wallet_services.query.app import create_app
 from wallet_services.settings import ServiceSettings
@@ -26,56 +25,7 @@ YOU = uuid.UUID("22222222-2222-4222-8222-222222222222")
 AT = datetime(2026, 11, 9, 6, 30, tzinfo=UTC)
 
 
-class QueryConn:
-    """Answers each statement by its `/* tag */`; records the transaction each statement ran in."""
-
-    def __init__(self, answers: dict[str, Any] | None = None, *, recovery: list[bool] | None = None,
-                 server: str = "10.244.0.12/32", error: BaseException | None = None) -> None:
-        self.answers = answers or {}
-        self.recovery = list(recovery if recovery is not None else [True])
-        self.server = server
-        self.error = error
-        self.log: list[tuple[str, tuple[Any, ...], tuple[int, bool] | None]] = []
-        self.transactions = 0
-        self.current: tuple[int, bool] | None = None
-
-    @asynccontextmanager
-    async def _tx(self, readonly: bool) -> AsyncIterator[None]:
-        self.transactions += 1
-        self.current = (self.transactions, readonly)
-        try:
-            yield
-        finally:
-            self.current = None
-
-    def transaction(self, *, readonly: bool = False, **_kw: Any) -> Any:
-        return self._tx(readonly)
-
-    def _answer(self, query: str, args: tuple[Any, ...]) -> Any:
-        tag = query.split("*/", 1)[0].removeprefix("/*").strip()
-        self.log.append((tag, args, self.current))
-        if tag == "guard":
-            in_recovery = self.recovery.pop(0) if len(self.recovery) > 1 else self.recovery[0]
-            return (in_recovery, self.server)
-        if self.error is not None:
-            raise self.error
-        answer = self.answers.get(tag)
-        return answer(*args) if callable(answer) else answer
-
-    async def fetchrow(self, query: str, *args: Any) -> Any:
-        return self._answer(query, args)
-
-    async def fetch(self, query: str, *args: Any) -> Any:
-        return self._answer(query, args) or []
-
-    async def fetchval(self, query: str, *args: Any) -> Any:
-        return self._answer(query, args)
-
-    def tags(self) -> list[str]:
-        return [tag for tag, _, _ in self.log]
-
-
-def _client(conn: QueryConn, **sizes: Any) -> tuple[TestClient, FakePool]:
+def _client(conn: TaggedConn, **sizes: Any) -> tuple[TestClient, FakePool]:
     pool = FakePool(conn, **sizes)
     return TestClient(create_app(SETTINGS, pool_factory=factory(pool))), pool
 
@@ -108,7 +58,7 @@ def _refused() -> float:
 
 def test_guard_serves_on_a_replica_refuses_on_the_primary_and_latches_nothing(capsys: pytest.CaptureFixture[str]) -> None:
     row = {**_account(1), "id": ME, "balance": Decimal("10.0000"), "updated_at": AT}
-    conn = QueryConn({"q2": row}, recovery=[True, False, True])
+    conn = TaggedConn({"q2": row}, recovery=[True, False, True])
     client, pool = _client(conn)
     before = _refused()
     with client:
@@ -126,7 +76,7 @@ def test_guard_serves_on_a_replica_refuses_on_the_primary_and_latches_nothing(ca
 
 
 def test_check_and_read_share_one_read_only_transaction_on_one_connection() -> None:
-    conn = QueryConn({"q2": {**_account(1), "id": ME, "balance": Decimal("1.0000"), "updated_at": AT}})
+    conn = TaggedConn({"q2": {**_account(1), "id": ME, "balance": Decimal("1.0000"), "updated_at": AT}})
     client, pool = _client(conn)
     with client:
         client.get(f"/api/query/accounts/{ME}")
@@ -140,7 +90,7 @@ def test_the_pool_is_the_reader_pool_with_the_reader_password() -> None:
 
     async def make(_settings: ServiceSettings, password: str) -> FakePool:
         seen.append(password)
-        return FakePool(QueryConn())
+        return FakePool(TaggedConn())
 
     with TestClient(create_app(SETTINGS, pool_factory=make)):
         pass
@@ -148,7 +98,7 @@ def test_the_pool_is_the_reader_pool_with_the_reader_password() -> None:
 
 
 def test_s1_reports_a_replica() -> None:
-    conn = QueryConn()
+    conn = TaggedConn()
     conn.answers = {}
     client, _ = _client(conn)
 
@@ -166,7 +116,7 @@ def test_s1_reports_a_replica() -> None:
 
 def test_q1_pages_with_a_keyset_cursor() -> None:
     rows = [_account(n, AT + timedelta(seconds=n)) for n in (1, 2, 3)]
-    conn = QueryConn({"q1-first": rows, "q1-next": rows[2:]})
+    conn = TaggedConn({"q1-first": rows, "q1-next": rows[2:]})
     client, _ = _client(conn)
     with client:
         page = client.get("/api/query/accounts", params={"limit": 2}).json()
@@ -179,7 +129,7 @@ def test_q1_pages_with_a_keyset_cursor() -> None:
 
 
 def test_q1_default_limit_is_50() -> None:
-    conn = QueryConn({"q1-first": []})
+    conn = TaggedConn({"q1-first": []})
     client, _ = _client(conn)
     with client:
         assert client.get("/api/query/accounts").json() == {"items": [], "next_cursor": None}
@@ -188,7 +138,7 @@ def test_q1_default_limit_is_50() -> None:
 
 @pytest.mark.parametrize("bad", ["garbage", cursor.encode("q3", AT, ME)])
 def test_q1_malformed_or_foreign_cursor_is_422_before_the_database(bad: str) -> None:
-    conn = QueryConn()
+    conn = TaggedConn()
     client, pool = _client(conn)
     with client:
         response = client.get("/api/query/accounts", params={"cursor": bad})
@@ -198,7 +148,7 @@ def test_q1_malformed_or_foreign_cursor_is_422_before_the_database(bad: str) -> 
 
 @pytest.mark.parametrize("limit", [0, 51])
 def test_q1_limit_out_of_range_is_422(limit: int) -> None:
-    client, _ = _client(QueryConn())
+    client, _ = _client(TaggedConn())
     with client:
         assert client.get("/api/query/accounts", params={"limit": limit}).status_code == 422
 
@@ -207,7 +157,7 @@ def test_q1_limit_out_of_range_is_422(limit: int) -> None:
 
 
 def test_q2_unknown_account_is_404() -> None:
-    client, _ = _client(QueryConn({"q2": None}))
+    client, _ = _client(TaggedConn({"q2": None}))
     with client:
         response = client.get(f"/api/query/accounts/{ME}")
     assert (response.status_code, response.json()["error"]["code"]) == (404, "ACCOUNT_NOT_FOUND")
@@ -216,8 +166,8 @@ def test_q2_unknown_account_is_404() -> None:
 # ---- Q3 -------------------------------------------------------------------------------------
 
 
-def _history_conn(rows: list[dict[str, Any]], exists: bool = True) -> QueryConn:
-    return QueryConn({tag: rows for tag in ("q3-all", "q3-in", "q3-out")} | {"account-exists": exists})
+def _history_conn(rows: list[dict[str, Any]], exists: bool = True) -> TaggedConn:
+    return TaggedConn({tag: rows for tag in ("q3-all", "q3-in", "q3-out")} | {"account-exists": exists})
 
 
 @pytest.mark.parametrize(("direction", "tag"), [(None, "q3-all"), ("in", "q3-in"), ("out", "q3-out")])
@@ -276,14 +226,14 @@ def test_q3_bad_direction_is_422() -> None:
 
 
 def test_q4_returns_names_joined_at_query_time() -> None:
-    client, _ = _client(QueryConn({"transaction": _tx(9)}))
+    client, _ = _client(TaggedConn({"transaction": _tx(9)}))
     with client:
         body = client.get(f"/api/query/transactions/{uuid.UUID(int=9)}").json()
     assert (body["kind"], body["from_name"], body["to_name"], body["amount"]) == ("transfer", "Me", "You", "12.3400")
 
 
 def test_q4_unknown_is_404_transaction_not_found() -> None:
-    client, _ = _client(QueryConn({"transaction": None}))
+    client, _ = _client(TaggedConn({"transaction": None}))
     with client:
         response = client.get(f"/api/query/transactions/{uuid.UUID(int=9)}")
     assert (response.status_code, response.json()["error"]["code"]) == (404, "TRANSACTION_NOT_FOUND")
@@ -293,7 +243,7 @@ def test_q4_unknown_is_404_transaction_not_found() -> None:
 
 
 def test_q5_month_in_kuala_lumpur_computed_in_sql() -> None:
-    conn = QueryConn({"q5": {"exists": True, "money_in": Decimal("15.0000"), "money_out": Decimal("0")}})
+    conn = TaggedConn({"q5": {"exists": True, "money_in": Decimal("15.0000"), "money_out": Decimal("0")}})
     client, _ = _client(conn)
     with client:
         body = client.get(f"/api/query/accounts/{ME}/summary", params={"month": "2026-11"}).json()
@@ -312,13 +262,13 @@ def test_q5_sql_uses_kuala_lumpur_boundaries() -> None:
 
 @pytest.mark.parametrize("month", ["2026-13", "2026-1", "26-01", "2026-１１"])
 def test_q5_bad_month_is_422(month: str) -> None:
-    client, _ = _client(QueryConn())
+    client, _ = _client(TaggedConn())
     with client:
         assert client.get(f"/api/query/accounts/{ME}/summary", params={"month": month}).status_code == 422
 
 
 def test_q5_unknown_account_is_404() -> None:
-    client, _ = _client(QueryConn({"q5": {"exists": False, "money_in": Decimal(0), "money_out": Decimal(0)}}))
+    client, _ = _client(TaggedConn({"q5": {"exists": False, "money_in": Decimal(0), "money_out": Decimal(0)}}))
     with client:
         assert client.get(f"/api/query/accounts/{ME}/summary", params={"month": "2026-11"}).status_code == 404
 
@@ -326,7 +276,7 @@ def test_q5_unknown_account_is_404() -> None:
 # ---- Q6 -------------------------------------------------------------------------------------
 
 
-def _export(conn: QueryConn, **params: str) -> Any:
+def _export(conn: TaggedConn, **params: str) -> Any:
     client, _ = _client(conn)
     with client:
         return client.get(f"/api/query/accounts/{ME}/export.csv", params={"from": "2026-11-01", "to": "2026-11-30", **params})
@@ -334,7 +284,7 @@ def _export(conn: QueryConn, **params: str) -> Any:
 
 def test_q6_csv_header_rows_and_quoting() -> None:
     row = {**_tx(1, sender=YOU, receiver=ME), "reference": 'rent, "november"'}
-    response = _export(QueryConn({"q6": [row]}))
+    response = _export(TaggedConn({"q6": [row]}))
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/csv")
     lines = list(csv.reader(io.StringIO(response.text)))
     assert lines[0] == ["id", "created_at", "direction", "counterparty_id", "counterparty_name", "amount", "reference"]
@@ -344,7 +294,7 @@ def test_q6_csv_header_rows_and_quoting() -> None:
 
 def test_q6_stops_at_10000_rows_with_the_comment_line() -> None:
     rows = [_tx(n) for n in range(10001)]
-    conn = QueryConn({"q6": rows})
+    conn = TaggedConn({"q6": rows})
     response = _export(conn)
     lines = response.text.splitlines()
     assert len(lines) == 1 + 10000 + 1
@@ -357,7 +307,7 @@ def test_q6_passes_the_dates_for_sql_to_bound_in_kuala_lumpur() -> None:
 
     from wallet_services.query import reads
 
-    conn = QueryConn({"q6": [_tx(1)]})
+    conn = TaggedConn({"q6": [_tx(1)]})
     _export(conn)
     assert conn.log[1][1][:3] == (ME, date(2026, 11, 1), date(2026, 11, 30))
     assert "($2::date)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'" in reads.Q6
@@ -365,14 +315,14 @@ def test_q6_passes_the_dates_for_sql_to_bound_in_kuala_lumpur() -> None:
 
 
 def test_q6_errors_are_a_json_envelope() -> None:
-    response = _export(QueryConn({"q6": [], "account-exists": False}))
+    response = _export(TaggedConn({"q6": [], "account-exists": False}))
     assert response.status_code == 404
     assert response.headers["content-type"].startswith("application/json")
     assert response.json()["error"]["code"] == "ACCOUNT_NOT_FOUND"
 
 
 def test_q6_bad_date_is_a_json_422() -> None:
-    response = _export(QueryConn(), **{"from": "yesterday"})
+    response = _export(TaggedConn(), **{"from": "yesterday"})
     assert response.status_code == 422 and response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
@@ -381,7 +331,7 @@ def test_q6_bad_date_is_a_json_422() -> None:
 
 def test_q7_most_recent_recipients() -> None:
     rows = [{"account_id": YOU, "owner_name": "You", "last_sent_at": AT}]
-    conn = QueryConn({"q7": rows})
+    conn = TaggedConn({"q7": rows})
     client, _ = _client(conn)
     with client:
         body = client.get(f"/api/query/accounts/{ME}/recipients").json()
@@ -390,7 +340,7 @@ def test_q7_most_recent_recipients() -> None:
 
 
 def test_q7_unknown_account_is_404_and_limit_above_10_is_422() -> None:
-    client, _ = _client(QueryConn({"q7": [], "account-exists": False}))
+    client, _ = _client(TaggedConn({"q7": [], "account-exists": False}))
     with client:
         assert client.get(f"/api/query/accounts/{ME}/recipients").status_code == 404
         assert client.get(f"/api/query/accounts/{ME}/recipients", params={"limit": 11}).status_code == 422
@@ -403,8 +353,8 @@ def test_q7_unknown_account_is_404_and_limit_above_10_is_422() -> None:
     ("make_pool", "phase", "status"),
     [
         (lambda: FakePool(acquire_error=TimeoutError(), size=10, idle=0), "acquire", 503),
-        (lambda: FakePool(QueryConn(error=pg.QueryCanceledError("statement timeout"))), "query", 503),
-        (lambda: FakePool(QueryConn(error=pg.UndefinedColumnError("bug"))), "query", 500),
+        (lambda: FakePool(TaggedConn(error=pg.QueryCanceledError("statement timeout"))), "query", 503),
+        (lambda: FakePool(TaggedConn(error=pg.UndefinedColumnError("bug"))), "query", 500),
     ],
 )
 def test_db_failure_emits_db_failed_with_the_route(make_pool: Callable[[], FakePool], phase: str, status: int,

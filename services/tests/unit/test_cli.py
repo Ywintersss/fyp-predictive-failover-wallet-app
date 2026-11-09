@@ -74,10 +74,9 @@ def test_packaged_migrations_dir_is_inside_the_package() -> None:
     assert cli.MIGRATIONS_DIR.parent.name == "wallet_services"
 
 
-@pytest.mark.parametrize("command", ["notification"])
-def test_step_6_commands_exit_2(command: str, capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main([command]) == 2
-    assert "built in services phase step 6" in capsys.readouterr().err
+def test_every_service_command_is_in_the_dispatch_table() -> None:
+    assert set(cli.SERVICES) == {"account", "transaction", "query", "notification"}
+    assert not hasattr(cli, "STEP_6_COMMANDS")
 
 
 @pytest.mark.parametrize("argv", [[], ["nope"]])
@@ -89,7 +88,11 @@ def test_unknown_or_missing_command_exits_2(argv: list[str], capsys: pytest.Capt
 SERVICE_ENV = {"WALLET_POOL_HOST": "localhost", "WALLET_POOL_PORT": "6432", "WALLET_WRITER_PASSWORD": "pw-secret"}
 
 
-@pytest.mark.parametrize(("command", "default_extra"), [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"})])
+@pytest.mark.parametrize(
+    ("command", "default_extra"),
+    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"}), ("notification", {}),
+     ("query", {"WALLET_READER_PASSWORD": "reader-secret"})],
+)
 def test_service_commands_start_uvicorn_with_explicit_settings(
     command: str, default_extra: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -113,7 +116,10 @@ def test_transaction_command_refuses_a_missing_account_url(monkeypatch: pytest.M
     assert "WALLET_ACCOUNT_URL" in err and "pw-secret" not in err
 
 
-@pytest.mark.parametrize(("command", "extra"), [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"})])
+@pytest.mark.parametrize(
+    ("command", "extra"),
+    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"}), ("notification", {})],
+)
 def test_writer_commands_refuse_a_missing_writer_password(
     command: str, extra: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

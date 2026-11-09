@@ -1,5 +1,7 @@
 """Test doubles for the asyncpg pool. Production code never imports this module."""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from wallet_services.settings import ServiceSettings
@@ -27,6 +29,58 @@ class FakeConn:
         if self.error is not None:
             raise self.error
         return self.value
+
+
+class TaggedConn:
+    """Answers each statement by its `/* tag */`; records the transaction each statement ran in."""
+
+    def __init__(self, answers: dict[str, Any] | None = None, *, recovery: list[bool] | None = None,
+                 server: str = "10.244.0.12/32", error: BaseException | None = None) -> None:
+        self.answers = answers or {}
+        self.recovery = list(recovery if recovery is not None else [True])
+        self.server = server
+        self.error = error
+        self.log: list[tuple[str, tuple[Any, ...], tuple[int, bool] | None]] = []
+        self.transactions = 0
+        self.current: tuple[int, bool] | None = None
+
+    @asynccontextmanager
+    async def _tx(self, readonly: bool) -> AsyncIterator[None]:
+        self.transactions += 1
+        self.current = (self.transactions, readonly)
+        try:
+            yield
+        finally:
+            self.current = None
+
+    def transaction(self, *, readonly: bool = False, **_kw: Any) -> Any:
+        return self._tx(readonly)
+
+    def _answer(self, query: str, args: tuple[Any, ...]) -> Any:
+        tag = query.split("*/", 1)[0].removeprefix("/*").strip()
+        self.log.append((tag, args, self.current))
+        if tag == "guard":
+            in_recovery = self.recovery.pop(0) if len(self.recovery) > 1 else self.recovery[0]
+            return (in_recovery, self.server)
+        if self.error is not None:
+            raise self.error
+        answer = self.answers.get(tag)
+        return answer(*args) if callable(answer) else answer
+
+    async def fetchrow(self, query: str, *args: Any) -> Any:
+        return self._answer(query, args)
+
+    async def fetch(self, query: str, *args: Any) -> Any:
+        return self._answer(query, args) or []
+
+    async def fetchval(self, query: str, *args: Any) -> Any:
+        return self._answer(query, args)
+
+    async def execute(self, query: str, *args: Any) -> Any:
+        return self._answer(query, args)
+
+    def tags(self) -> list[str]:
+        return [tag for tag, _, _ in self.log]
 
 
 class FakePool:
