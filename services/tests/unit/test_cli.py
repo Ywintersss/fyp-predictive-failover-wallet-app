@@ -90,7 +90,7 @@ SERVICE_ENV = {"WALLET_POOL_HOST": "localhost", "WALLET_POOL_PORT": "6432", "WAL
 
 @pytest.mark.parametrize(
     ("command", "default_extra"),
-    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"}), ("notification", {}),
+    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001", "WALLET_NOTIFICATION_URL": "http://localhost:8004"}), ("notification", {}),
      ("query", {"WALLET_READER_PASSWORD": "reader-secret"})],
 )
 def test_service_commands_start_uvicorn_with_explicit_settings(
@@ -118,7 +118,7 @@ def test_transaction_command_refuses_a_missing_account_url(monkeypatch: pytest.M
 
 @pytest.mark.parametrize(
     ("command", "extra"),
-    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001"}), ("notification", {})],
+    [("account", {}), ("transaction", {"WALLET_ACCOUNT_URL": "http://localhost:8001", "WALLET_NOTIFICATION_URL": "http://localhost:8004"}), ("notification", {})],
 )
 def test_writer_commands_refuse_a_missing_writer_password(
     command: str, extra: dict[str, str], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -209,3 +209,13 @@ def test_query_refuses_without_the_reader_password(monkeypatch: pytest.MonkeyPat
     assert cli.main(["query"]) == 1
     err = capsys.readouterr().err
     assert "WALLET_READER_PASSWORD" in err and "secret" not in err
+
+
+def test_transaction_refuses_without_the_notification_url(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for key, value in {**SERVICE_ENV, "WALLET_ACCOUNT_URL": "http://localhost:8001"}.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("WALLET_NOTIFICATION_URL", raising=False)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
+    assert cli.main(["transaction"]) == 1
+    err = capsys.readouterr().err
+    assert "WALLET_NOTIFICATION_URL" in err and "pw-secret" not in err

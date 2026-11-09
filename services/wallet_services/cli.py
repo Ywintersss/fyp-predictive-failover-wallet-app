@@ -30,7 +30,9 @@ class ServiceSpec:
 # Least privilege: each service requires only the credentials and URLs it uses (CC-106, item 1).
 SERVICES: Final = {
     "account": ServiceSpec("wallet_services.account.app", ("WALLET_WRITER_PASSWORD",)),
-    "transaction": ServiceSpec("wallet_services.transaction.app", ("WALLET_WRITER_PASSWORD", "WALLET_ACCOUNT_URL")),
+    "transaction": ServiceSpec(
+        "wallet_services.transaction.app", ("WALLET_WRITER_PASSWORD", "WALLET_ACCOUNT_URL", "WALLET_NOTIFICATION_URL")
+    ),
     "query": ServiceSpec("wallet_services.query.app", ("WALLET_READER_PASSWORD",)),
     "notification": ServiceSpec("wallet_services.notification.app", ("WALLET_WRITER_PASSWORD",)),
 }

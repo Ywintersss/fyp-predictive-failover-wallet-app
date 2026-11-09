@@ -7,7 +7,8 @@ from typing import Any
 from wallet_services.settings import ServiceSettings
 
 SETTINGS = ServiceSettings(
-    pool_host="db.test", pool_port=6432, port=8000, account_url="http://account.test", writer_password="unused"
+    pool_host="db.test", pool_port=6432, port=8000, account_url="http://account.test",
+    notification_url="http://notification.test", writer_password="unused",
 )
 
 

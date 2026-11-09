@@ -32,7 +32,9 @@ DUPLICATE = (seed_account_id(30), seed_account_id(31))
 
 
 def _start(command: str, port: int, log: Path) -> subprocess.Popen[bytes]:
-    env = {**os.environ, "WALLET_PORT": str(port), "WALLET_ACCOUNT_URL": ACCOUNT_URL}
+    # No Notification Service runs here: N1 fails to connect and is counted as dropped, never failing a transfer.
+    env = {**os.environ, "WALLET_PORT": str(port), "WALLET_ACCOUNT_URL": ACCOUNT_URL,
+           "WALLET_NOTIFICATION_URL": "http://127.0.0.1:1"}
     with log.open("wb") as out:
         return subprocess.Popen(
             [sys.executable, "-m", "wallet_services.cli", command], env=env, stdout=out, stderr=subprocess.STDOUT
