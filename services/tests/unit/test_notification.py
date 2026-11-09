@@ -101,10 +101,21 @@ def test_n1_database_down_is_503_and_db_failed(capsys: pytest.CaptureFixture[str
 
 # ---- N2 -------------------------------------------------------------------------------------
 
+# An empty page is still one row: the count, with every page column null (the LEFT JOIN).
+_EMPTY_PAGE = {"unread": 0, **dict.fromkeys(("id", "account_id", "transaction_id", "message", "amount", "read_at", "created_at"))}
+
+
+def test_n2_sql_is_one_statement_with_the_count_as_a_scalar() -> None:
+    from wallet_services.notification import app as module
+
+    for sql in (module.N2_FIRST, module.N2_NEXT):
+        assert "count(*) AS unread" in sql and "LEFT JOIN page p ON true" in sql
+    assert not hasattr(module, "N2_UNREAD")
+
 
 def test_n2_newest_first_with_read_flags_unread_count_and_cursor() -> None:
     rows = [_row(3, at=AT), _row(2, read=True, at=AT - timedelta(minutes=1)), _row(1, at=AT - timedelta(minutes=2))]
-    conn = TaggedConn({"n2-first": rows, "n2-unread": 2})
+    conn = TaggedConn({"n2-first": [{**r, "unread": 2} for r in rows]})
     client, _ = _client(conn)
     with client:
         page = client.get("/api/notifications", params={"account_id": str(ME), "limit": 2}).json()
@@ -114,10 +125,11 @@ def test_n2_newest_first_with_read_flags_unread_count_and_cursor() -> None:
     assert page["unread_count"] == 2
     assert page["next_cursor"] == cursor.encode("n2", rows[1]["created_at"], rows[1]["id"])
     assert conn.log[0][1] == (ME, 3)
+    assert conn.tags() == ["n2-first"]  # page and count in one statement, one snapshot
 
 
 def test_n2_next_page_uses_the_cursor_and_default_limit_20() -> None:
-    conn = TaggedConn({"n2-next": [], "n2-unread": 0})
+    conn = TaggedConn({"n2-next": [_EMPTY_PAGE]})
     client, _ = _client(conn)
     token = cursor.encode("n2", AT, uuid.UUID(int=7))
     with client:
@@ -127,7 +139,7 @@ def test_n2_next_page_uses_the_cursor_and_default_limit_20() -> None:
 
 
 def test_n2_unknown_account_is_an_empty_page_not_404() -> None:
-    client, _ = _client(TaggedConn({"n2-first": [], "n2-unread": 0}))
+    client, _ = _client(TaggedConn({"n2-first": [_EMPTY_PAGE]}))
     with client:
         response = client.get("/api/notifications", params={"account_id": str(uuid.uuid4())})
     assert response.status_code == 200 and response.json()["items"] == []

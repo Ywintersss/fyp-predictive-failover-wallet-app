@@ -100,3 +100,9 @@ async def test_n3_another_accounts_notification_is_422(conn: tuple[asyncpg.Conne
     with pytest.raises(ApiError) as caught:
         await n._mark_read(c, MarkReadRequest(account_id=YOU, up_to_id=ids[0]))  # noqa: SLF001
     assert caught.value.status == 422
+
+
+async def test_n2_empty_page_still_returns_the_count(conn: tuple[asyncpg.Connection, list[uuid.UUID]]) -> None:
+    c, _ = conn
+    page = await n._page(c, uuid.uuid4(), 20, None)  # noqa: SLF001
+    assert (page.items, page.unread_count, page.next_cursor) == ([], 0, None)

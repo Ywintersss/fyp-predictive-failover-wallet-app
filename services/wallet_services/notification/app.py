@@ -34,14 +34,26 @@ ON CONFLICT (transaction_id, account_id) DO NOTHING
 """
 
 _N2_COLUMNS: Final = "id, account_id, transaction_id, message, amount, read_at, created_at"
-N2_FIRST: Final = f"""/* n2-first */
-SELECT {_N2_COLUMNS} FROM notifications WHERE account_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
+
+
+def _n2(tag: str, key: str) -> str:
+    """The page and the unread count in one statement, so both come from one snapshot (CC-122).
+
+    The count is a one-row scalar subquery LEFT JOINed to the page: an empty page is still one
+    row, with the count and every page column null.
+    """
+    return f"""/* {tag} */
+WITH page AS (SELECT {_N2_COLUMNS} FROM notifications WHERE account_id = $1{key}
+              ORDER BY created_at DESC, id DESC LIMIT $2)
+SELECT c.unread, p.* FROM
+  (SELECT count(*) AS unread FROM notifications WHERE account_id = $1 AND read_at IS NULL) c
+LEFT JOIN page p ON true
+ORDER BY p.created_at DESC, p.id DESC
 """
-N2_NEXT: Final = f"""/* n2-next */
-SELECT {_N2_COLUMNS} FROM notifications WHERE account_id = $1 AND (created_at, id) < ($3, $4)
-ORDER BY created_at DESC, id DESC LIMIT $2
-"""
-N2_UNREAD: Final = "/* n2-unread */ SELECT count(*) FROM notifications WHERE account_id = $1 AND read_at IS NULL"
+
+
+N2_FIRST: Final = _n2("n2-first", "")
+N2_NEXT: Final = _n2("n2-next", " AND (created_at, id) < ($3, $4)")
 
 # README rule 13: every notification of the account at or before up_to_id, by (created_at, id).
 # One statement: the outer SELECT sees the rows as they were before the UPDATE, so unread is
@@ -77,9 +89,10 @@ async def _insert(conn: Any, body: NotificationCreate) -> None:
 
 
 async def _page(conn: Any, account_id: UUID, limit: int, after: tuple[Any, UUID] | None) -> NotificationPage:
-    rows = await (conn.fetch(N2_FIRST, account_id, limit + 1) if after is None
-                  else conn.fetch(N2_NEXT, account_id, limit + 1, *after))
-    unread = await conn.fetchval(N2_UNREAD, account_id)
+    result = await (conn.fetch(N2_FIRST, account_id, limit + 1) if after is None
+                    else conn.fetch(N2_NEXT, account_id, limit + 1, *after))
+    unread = result[0]["unread"]  # always one row at least: the count
+    rows = [row for row in result if row["id"] is not None]
     next_cursor = None
     if len(rows) > limit:
         last = rows[limit - 1]

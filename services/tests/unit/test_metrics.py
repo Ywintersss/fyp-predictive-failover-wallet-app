@@ -38,7 +38,7 @@ def _apps() -> dict[str, tuple[FastAPI, str]]:
         ),
         "query": (query_app(reader, pool_factory=factory(FakePool(TaggedConn({"q2": row})))), f"/api/query/accounts/{ID}"),
         "notification": (
-            notification_app(SETTINGS, pool_factory=factory(FakePool(TaggedConn({"n2-first": [], "n2-unread": 0})))),
+            notification_app(SETTINGS, pool_factory=factory(FakePool(TaggedConn({"n2-first": [{"unread": 0, "id": None}]})))),
             f"/api/notifications?account_id={ID}",
         ),
     }
