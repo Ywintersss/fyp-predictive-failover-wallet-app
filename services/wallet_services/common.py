@@ -14,6 +14,7 @@ from wallet_services.context import RequestContextMiddleware
 from wallet_services.db import failure_attrs, run_on
 from wallet_services.errors import ApiError, install_handlers
 from wallet_services.events import emit
+from wallet_services.metrics import initialise_series
 
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
@@ -61,4 +62,5 @@ def base_app(service: ServiceName, lifespan: Lifespan) -> FastAPI:
         return await check_status(request.app.state.pool, service)
 
     app.mount("/metrics", make_asgi_app())
+    initialise_series()  # every known series at 0 from the first scrape
     return app
