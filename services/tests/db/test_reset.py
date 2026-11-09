@@ -75,7 +75,8 @@ async def test_reset_restores_the_fresh_seed_on_the_primary_and_a_replica() -> N
     assert code == 0
     attrs = _event(lines, "reset.completed")
     assert attrs["transactions_removed"] >= 2 and attrs["notifications_removed"] >= 1
-    assert attrs["accounts_deleted"] >= 1 and attrs["accounts_restored"] >= 4
+    # Seeds 10, 11 and 12 changed; the A1-style account is deleted, not restored. More if T1 tests ran earlier.
+    assert attrs["accounts_deleted"] >= 1 and attrs["accounts_restored"] >= 3
     assert (attrs["replicas_expected"], attrs["replicas_caught_up"]) == (2, 2)
 
     primary = await connect_init("wallet_owner", "WALLET_OWNER_PASSWORD", "wallet")
