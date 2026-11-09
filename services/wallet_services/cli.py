@@ -57,14 +57,23 @@ def migration_files(directory: Path) -> list[str]:
     return sorted(p.name for p in directory.iterdir() if p.is_file() and MIGRATION_FILE_RE.fullmatch(p.name))
 
 
+def _app_factory_imports(module: str) -> bool:
+    """True when `module` imports and has a callable `create_app`. Builds no app (that needs settings)."""
+    try:
+        return callable(getattr(importlib.import_module(module), "create_app", None))
+    except Exception:  # noqa: BLE001  # reported as false; self-check never raises
+        return False
+
+
 def run_self_check(migrations_dir: Path | None = None) -> tuple[bool, dict[str, Any]]:
-    """Check the image's runtime: Python 3.13, contract 0.3.0, no uvloop, migrations shipped."""
+    """Check the image's runtime: Python 3.13, contract 0.3.0, no uvloop, migrations shipped, all four apps import."""
     migrations = migration_files(migrations_dir if migrations_dir is not None else MIGRATIONS_DIR)
     report: dict[str, Any] = {
         "python": _python_version(),
         "wallet_contract": _contract_version(),
         "uvloop_importable": _module_importable("uvloop"),
         "migrations": migrations,
+        "apps": {name: _app_factory_imports(spec.module) for name, spec in SERVICES.items()},
         "machine": platform.machine(),
     }
     failed = []
@@ -76,6 +85,8 @@ def run_self_check(migrations_dir: Path | None = None) -> tuple[bool, dict[str, 
         failed.append("uvloop")
     if not migrations:
         failed.append("migrations")
+    if not all(report["apps"].values()):
+        failed.append("apps")
     report["failed"] = failed
     report["ok"] = not failed
     return not failed, report

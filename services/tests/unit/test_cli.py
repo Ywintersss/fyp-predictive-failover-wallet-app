@@ -219,3 +219,30 @@ def test_transaction_refuses_without_the_notification_url(monkeypatch: pytest.Mo
     assert cli.main(["transaction"]) == 1
     err = capsys.readouterr().err
     assert "WALLET_NOTIFICATION_URL" in err and "pw-secret" not in err
+
+
+def test_self_check_reports_that_all_four_app_factories_import(tmp_path: Path) -> None:
+    _write(tmp_path, "001_core.sql")
+    ok, report = cli.run_self_check(migrations_dir=tmp_path)
+    assert report["apps"] == {"account": True, "transaction": True, "query": True, "notification": True}
+    assert "apps" not in report["failed"]
+
+
+def test_self_check_fails_when_an_app_factory_does_not_import(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write(tmp_path, "001_core.sql")
+    real = cli.importlib.import_module
+
+    def broken(name: str) -> object:
+        if name == "wallet_services.query.app":
+            raise ImportError("simulated")
+        return real(name)
+
+    monkeypatch.setattr(cli.importlib, "import_module", broken)
+    ok, report = cli.run_self_check(migrations_dir=tmp_path)
+    assert not ok and "apps" in report["failed"]
+    assert report["apps"]["query"] is False and report["apps"]["account"] is True
+
+
+def test_self_check_lists_both_packaged_migrations() -> None:
+    _ok, report = cli.run_self_check()
+    assert report["migrations"] == ["001_core.sql", "002_notifications_and_indexes.sql"]

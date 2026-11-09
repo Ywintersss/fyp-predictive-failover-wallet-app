@@ -1,7 +1,7 @@
 # fyp/wallet-services (D121): one image for linux/amd64 and linux/arm64.
 # Build from the repository root, so contract/ is inside the context:
 #   docker build -f services/Dockerfile .
-# The command picks what runs: account, transaction, db-init or self-check.
+# The command picks what runs: account, transaction, query, notification, db-init, db-reset or self-check.
 
 # Python 3.13.18 on Debian trixie, pinned by index digest (lists linux/amd64 and linux/arm64).
 ARG PYTHON_IMAGE=public.ecr.aws/docker/library/python:3.13-slim-trixie@sha256:ae14d4ce8771606477a81446e7ef429edd6762305fc50c84507c1041fa8285d1
