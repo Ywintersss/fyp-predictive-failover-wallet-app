@@ -74,7 +74,7 @@ def test_packaged_migrations_dir_is_inside_the_package() -> None:
     assert cli.MIGRATIONS_DIR.parent.name == "wallet_services"
 
 
-@pytest.mark.parametrize("command", ["query", "notification"])
+@pytest.mark.parametrize("command", ["notification"])
 def test_step_6_commands_exit_2(command: str, capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main([command]) == 2
     assert "built in services phase step 6" in capsys.readouterr().err
@@ -179,3 +179,27 @@ def test_db_reset_exit_code_follows_the_run(
     assert cli.main(["db-reset"]) == code
     assert len(seen) == 1 and getattr(seen[0], "replicas") == 2
     assert "secret" not in capsys.readouterr().err
+
+
+def test_query_starts_without_the_writer_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Least privilege (CC-106, item 1): the Query Service never sees the writer password.
+    monkeypatch.setenv("WALLET_POOL_HOST", "localhost")
+    monkeypatch.setenv("WALLET_POOL_PORT", "6432")
+    monkeypatch.setenv("WALLET_READER_PASSWORD", "reader-secret")
+    monkeypatch.delenv("WALLET_WRITER_PASSWORD", raising=False)
+    apps: list[object] = []
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **_kwargs: apps.append(app))
+    assert cli.main(["query"]) == 0
+    assert len(apps) == 1
+    assert cli.SERVICES["query"].requires == ("WALLET_READER_PASSWORD",)
+
+
+def test_query_refuses_without_the_reader_password(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("WALLET_POOL_HOST", "localhost")
+    monkeypatch.setenv("WALLET_POOL_PORT", "6432")
+    monkeypatch.setenv("WALLET_WRITER_PASSWORD", "writer-secret")
+    monkeypatch.delenv("WALLET_READER_PASSWORD", raising=False)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
+    assert cli.main(["query"]) == 1
+    err = capsys.readouterr().err
+    assert "WALLET_READER_PASSWORD" in err and "secret" not in err
