@@ -1,6 +1,6 @@
 # P4-S6 stop 3: Phase C (frontend target and the image)
 
-Written 10 Nov 2026. Brief `docs/briefs/CC_Brief_P4_S6_Services.md`, Phase C. Notes CC-124 to CC-126 in `docs/dev-notes/p4-s6.md`.
+Written 10 Nov 2026. Brief `docs/briefs/CC_Brief_P4_S6_Services.md`, Phase C. Notes CC-124 to CC-127 in `docs/dev-notes/p4-s6.md`.
 
 ## Commits
 
@@ -8,7 +8,8 @@ Written 10 Nov 2026. Brief `docs/briefs/CC_Brief_P4_S6_Services.md`, Phase C. No
 |---|---|---|
 | `7959e1a` p4-s6/20 | Vite proxy target from `WALLET_API_TARGET`, `useFrozen` reading (4.10) | CC-124 |
 | `256e24e` p4-s6/21 | wallet-services 0.2.0, `self-check` reports all four apps (4.3, item 3) | CC-125 |
-| p4-s6/22 | This report | CC-126 |
+| `c8efbc5` p4-s6/22 | This report | CC-126 |
+| p4-s6/23 | Stop 3 review: stop 2 fixes, uvloop comparison, CI guard line | CC-127 |
 
 Earlier stop commits: `p4-s6/15` (stop 2 report) is `0af5b73`, and the annotated tag `p4-s6-b-services` points at it. `p4-s6/5` is `19aab3f`, tagged `p4-s6-a-db`.
 
@@ -30,9 +31,11 @@ amd64: {"apps": {"account": true, "notification": true, "query": true, "transact
 arm64: {"apps": {"account": true, "notification": true, "query": true, "transaction": true}, "failed": [], "machine": "aarch64", "migrations": ["001_core.sql", "002_notifications_and_indexes.sql"], "ok": true, "python": "3.13.18", "uvloop_importable": false, "wallet_contract": "0.3.0"}
 ```
 
-Contract guard: locally, `git diff --stat contract-v0.3.0 HEAD -- contract/` printed nothing and `.github/scripts/contract-guard.sh` printed `contract/ matches contract-v0.3.0`. The CI guard line was not in the run summary I received; the run is reported green, and the guard step fails the job on a mismatch.
+Contract guard: the CI run log on `256e24e` printed `contract/ matches contract-v0.3.0` (pasted by the user). Before the push, `git diff --stat contract-v0.3.0 HEAD -- contract/` printed nothing locally and `.github/scripts/contract-guard.sh` printed the same line.
 
 CI loops for step 6: one run, green on the first push. No failed runs (D136 trigger is more than five a day).
+
+`uvloop_importable` is `false` on both platforms, the same as the `0.1.0-b38d8b3` image's CI `self-check` (amd64 and arm64, `docs/checkpoints/p4-s3-d.md:98-99`). No change.
 
 ## `useFrozen` finding
 
@@ -95,6 +98,13 @@ All rules route on paths only; the Host header passes through (`changeOrigin: fa
 
 Scrape `/metrics/` with the trailing slash. `/metrics` is a Starlette mount and answers 307 to `/metrics/`. Labelled series exist at 0 from the first scrape (CC-120).
 
+## Stop 2 fixes (from the stop 2 review)
+
+- **`host()` in GUARD (`b37a460` p4-s6/17, CC-121).** The guard reads `host(inet_server_addr())`, so `query.refused` carries a bare IP. On the dev cluster the old `inet_server_addr()::text` returned `10.244.2.5/32`.
+- **N2 in one statement (`5beb32a` p4-s6/18, CC-122).** The page is a CTE and the unread count a scalar subquery `LEFT JOIN`ed to it, so an empty page still returns the count. Plan stays index-driven; no index added.
+- **T1 and the same account (`ed01880` p4-s6/19, CC-123).** T1 refuses `from_account_id = to_account_id` with 422 `SAME_ACCOUNT` before any I/O, and `001_core.sql` has `CHECK (from_account_id IS DISTINCT FROM to_account_id)`. `q3-all`, `q3-all-next` and `q6` did not change.
+- **Keep-alive guard loop (CC-123).** `test_a_failing_n1_never_breaks_the_next_request_on_the_connection` ran 20 times in one loop: 20 passed.
+
 ## Stop 1 follow-ups (from the stop 1 review)
 
 Done in `p4-s6/6` (`320190f`), recorded in `docs/checkpoints/p4-s6-a.md` and CC-110:
@@ -116,12 +126,11 @@ Done in `p4-s6/6` (`320190f`), recorded in `docs/checkpoints/p4-s6-a.md` and CC-
 
 1. Services unit tests, contract 195, frontend typecheck and tests under Node 24: pass.
 2. Database tests in 5.2, including the reset snapshot match and the 3-replica failure: pass (stop 1, stop 2).
-3. `contract/` matches `contract-v0.3.0`: local guard printed the line; CI run green.
+3. `contract/` matches `contract-v0.3.0`: pass. CI's guard printed `contract/ matches contract-v0.3.0` in the `256e24e` run.
 4. Workflow green on the step 6 commit: pushed `0.2.0-256e24e` with both platforms; `self-check` passed on each, listing both migrations.
-5. Tags: `p4-s6-a-db` and `p4-s6-b-services` pushed. `p4-s6-services` is created on this report's commit and still needs pushing.
+5. Tags: `p4-s6-a-db` and `p4-s6-b-services` pushed. `p4-s6-services` (annotated) is on the `p4-s6/23` commit and still needs pushing.
 
 ## For the user
 
 - Push `main` and the tag `p4-s6-services`.
-- If you want the CI guard line on record, paste it from the run log and I will add it.
 - Open review item: CC-124, read freeze versus Meeting 2 (spec change request).

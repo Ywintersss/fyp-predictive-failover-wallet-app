@@ -17,4 +17,4 @@ Entries are kept in one file per checkpoint. Numbering continues across files an
 | C: screens | [checkpoint-c.md](checkpoint-c.md) | CC-041 to CC-070, Checkpoint C report and addendum |
 | P4-S2: contract additions | [p4-s2.md](p4-s2.md) | CC-071 to CC-077; checkpoint report in `docs/checkpoints/p4-s2.md` |
 | P4-S3: thin backend | [p4-s3.md](p4-s3.md) | CC-078 to CC-104; checkpoint reports in `docs/checkpoints/p4-s3-b.md`, `p4-s3-c.md`, `p4-s3-d.md` |
-| P4-S6: services | [p4-s6.md](p4-s6.md) | CC-105 to CC-126; checkpoint reports in `docs/checkpoints/p4-s6-a.md`, `p4-s6-b.md`, `p4-s6-c.md` |
+| P4-S6: services | [p4-s6.md](p4-s6.md) | CC-105 to CC-127; checkpoint reports in `docs/checkpoints/p4-s6-a.md`, `p4-s6-b.md`, `p4-s6-c.md` |
