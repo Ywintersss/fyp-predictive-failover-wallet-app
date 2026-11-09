@@ -14,7 +14,7 @@ import uvicorn
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 MIGRATION_FILE_RE = re.compile(r"^[0-9]{3}_[a-z0-9_]+\.sql$")
 
-USAGE = "usage: wallet-services {account|transaction|db-init|self-check|query|notification}"
+USAGE = "usage: wallet-services {account|transaction|query|notification|db-init|db-reset|self-check}"
 STEP_6_COMMANDS = {"query", "notification"}
 
 
@@ -89,6 +89,28 @@ def _db_init() -> int:
     return 0
 
 
+def _db_reset() -> int:
+    import asyncio
+
+    from wallet_services import events
+    from wallet_services.dbinit import reset
+    from wallet_services.settings import SettingsError, load_reset_settings
+
+    events.set_service("db-reset")
+    try:
+        settings = load_reset_settings()
+    except SettingsError as exc:
+        events.emit("reset.failed", step="settings", exception=type(exc).__name__, sqlstate=None)
+        print(f"db-reset: {exc}", file=sys.stderr)
+        return 1
+    try:
+        asyncio.run(reset.run(settings))
+    except Exception as exc:  # noqa: BLE001  # reset.failed was already emitted with the details
+        print(f"db-reset failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _serve(command: str) -> int:
     """Start one service under uvicorn with every setting written out (brief rule 9, C1, item 10)."""
     from wallet_services.settings import SettingsError, load_service_settings
@@ -126,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
         return _self_check()
     if command == "db-init":
         return _db_init()
+    if command == "db-reset":
+        return _db_reset()
     if command in {"account", "transaction"}:
         return _serve(command)
     if command in STEP_6_COMMANDS:

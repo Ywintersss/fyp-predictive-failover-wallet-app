@@ -120,3 +120,54 @@ def test_service_command_refuses_missing_password(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(cli.uvicorn, "run", lambda *_a, **_k: pytest.fail("must not start"))
     assert cli.main(["account"]) == 1
     assert "WALLET_WRITER_PASSWORD" in capsys.readouterr().err
+
+
+RESET_ENV = {
+    "WALLET_INIT_HOST": "localhost",
+    "WALLET_INIT_PORT": "5000",
+    "WALLET_SUPERUSER_PASSWORD": "su-secret",
+    "WALLET_OWNER_PASSWORD": "owner-secret",
+    "WALLET_RESET_REPLICAS": "2",
+}
+
+
+def test_usage_lists_db_reset(capsys: pytest.CaptureFixture[str]) -> None:
+    assert cli.main([]) == 2
+    assert "db-reset" in capsys.readouterr().err
+
+
+def test_db_reset_refuses_without_the_replica_count(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    for key, value in RESET_ENV.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv("WALLET_RESET_REPLICAS")
+    from wallet_services.dbinit import reset
+
+    monkeypatch.setattr(reset, "run", lambda *_a, **_k: pytest.fail("must not run"))
+    assert cli.main(["db-reset"]) == 1
+    captured = capsys.readouterr()
+    assert "WALLET_RESET_REPLICAS" in captured.err
+    (event,) = [json.loads(line) for line in captured.out.splitlines() if line.startswith("{")]
+    assert (event["event_type"], event["service"], event["attrs"]["step"]) == ("reset.failed", "db-reset", "settings")
+    assert "secret" not in captured.out + captured.err
+
+
+@pytest.mark.parametrize(("outcome", "code"), [(None, 0), (RuntimeError("boom"), 1)])
+def test_db_reset_exit_code_follows_the_run(
+    outcome: BaseException | None, code: int, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for key, value in RESET_ENV.items():
+        monkeypatch.setenv(key, value)
+    from wallet_services.dbinit import reset
+
+    seen: list[object] = []
+
+    async def fake_run(settings: object) -> dict[str, int]:
+        seen.append(settings)
+        if outcome is not None:
+            raise outcome
+        return {}
+
+    monkeypatch.setattr(reset, "run", fake_run)
+    assert cli.main(["db-reset"]) == code
+    assert len(seen) == 1 and getattr(seen[0], "replicas") == 2
+    assert "secret" not in capsys.readouterr().err

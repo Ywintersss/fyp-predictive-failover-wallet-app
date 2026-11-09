@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from typing import Any
 
 import asyncpg
@@ -45,6 +46,19 @@ def run_db_init() -> tuple[int, list[dict[str, Any]]]:
         # The event lines carry the step, class and SQLSTATE; stderr never holds a secret.
         print(done.stdout, done.stderr, sep="\n")
     return done.returncode, lines
+
+
+def run_db_reset(**overrides: str) -> tuple[int, list[dict[str, Any]], float]:
+    """Run `wallet-services db-reset`; return the exit code, its event lines and the wall time in seconds."""
+    started = time.monotonic()
+    done = subprocess.run(
+        [sys.executable, "-m", "wallet_services.cli", "db-reset"],
+        capture_output=True, text=True, timeout=120, check=False, env={**os.environ, **overrides},
+    )
+    elapsed = time.monotonic() - started
+    lines = [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
+    print(done.stdout, done.stderr, sep="\n")
+    return done.returncode, lines, elapsed
 
 
 async def snapshot() -> dict[str, Any]:

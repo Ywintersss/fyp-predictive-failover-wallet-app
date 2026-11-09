@@ -39,6 +39,18 @@ class InitSettings:
 
 
 @dataclass(frozen=True)
+class ResetSettings:
+    """`db-reset` settings. Least privilege: the superuser and owner passwords only (brief 4.2, item 2)."""
+
+    host: str
+    port: int
+    replicas: int
+    timeout_s: int
+    superuser_password: str = field(repr=False)
+    owner_password: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class ServiceSettings:
     pool_host: str
     pool_port: int
@@ -65,6 +77,17 @@ def _port(env: Mapping[str, str], name: str, default: int | None = None) -> int:
     return int(raw)
 
 
+def _whole_number(env: Mapping[str, str], name: str, *, minimum: int, default: int | None = None) -> int:
+    raw = env.get(name)
+    if not raw:
+        if default is None:
+            raise SettingsError(f"missing required environment variable {name}")
+        return default
+    if not raw.isascii() or not raw.isdigit() or int(raw) < minimum:
+        raise SettingsError(f"environment variable {name} must be a whole number of at least {minimum}")
+    return int(raw)
+
+
 def load_init_settings(env: Mapping[str, str] | None = None) -> InitSettings:
     source = os.environ if env is None else env
     return InitSettings(
@@ -83,4 +106,17 @@ def load_service_settings(env: Mapping[str, str] | None = None, *, need_account_
         port=_port(source, "WALLET_PORT", DEFAULT_PORT),
         account_url=_require(source, "WALLET_ACCOUNT_URL") if need_account_url else None,
         writer_password=_require(source, "WALLET_WRITER_PASSWORD"),
+    )
+
+
+def load_reset_settings(env: Mapping[str, str] | None = None) -> ResetSettings:
+    source = os.environ if env is None else env
+    return ResetSettings(
+        host=_require(source, "WALLET_INIT_HOST"),
+        port=_port(source, "WALLET_INIT_PORT"),
+        # Required, no default: the expected replica count is a fact about the cluster (D190).
+        replicas=_whole_number(source, "WALLET_RESET_REPLICAS", minimum=0),
+        timeout_s=_whole_number(source, "WALLET_RESET_TIMEOUT_S", minimum=1, default=60),
+        superuser_password=_require(source, "WALLET_SUPERUSER_PASSWORD"),
+        owner_password=_require(source, _PASSWORD_VARS[OWNER_ROLE]),
     )

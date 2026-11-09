@@ -67,3 +67,50 @@ def test_transaction_service_requires_account_url() -> None:
 def test_repr_hides_passwords() -> None:
     assert "secret" not in repr(settings.load_init_settings(INIT_ENV))
     assert "secret" not in repr(settings.load_service_settings(SERVICE_ENV))
+
+
+RESET_ENV = {
+    "WALLET_INIT_HOST": "localhost",
+    "WALLET_INIT_PORT": "5000",
+    "WALLET_SUPERUSER_PASSWORD": "su-secret-value",
+    "WALLET_OWNER_PASSWORD": "owner-secret-value",
+    "WALLET_RESET_REPLICAS": "2",
+}
+
+
+def test_reset_settings_read_from_env_with_default_timeout() -> None:
+    loaded = settings.load_reset_settings(RESET_ENV)
+    assert (loaded.host, loaded.port, loaded.replicas, loaded.timeout_s) == ("localhost", 5000, 2, 60)
+    assert loaded.owner_password == "owner-secret-value"
+    assert "secret" not in repr(loaded)
+
+
+def test_reset_settings_never_need_writer_or_reader_passwords() -> None:
+    # Least privilege: the reset reads only the superuser and owner passwords (brief 4.2, item 2).
+    assert not {"WALLET_WRITER_PASSWORD", "WALLET_READER_PASSWORD"} & set(RESET_ENV)
+    settings.load_reset_settings(RESET_ENV)
+
+
+@pytest.mark.parametrize("missing", sorted(RESET_ENV))
+def test_reset_settings_name_the_missing_variable(missing: str) -> None:
+    env = {k: v for k, v in RESET_ENV.items() if k != missing}
+    with pytest.raises(settings.SettingsError, match=missing):
+        settings.load_reset_settings(env)
+
+
+@pytest.mark.parametrize("value", ["-1", "two", "1.5", " 2", "２"])
+def test_reset_replicas_must_be_a_non_negative_integer(value: str) -> None:
+    with pytest.raises(settings.SettingsError) as caught:
+        settings.load_reset_settings({**RESET_ENV, "WALLET_RESET_REPLICAS": value})
+    assert "WALLET_RESET_REPLICAS" in str(caught.value) and value not in str(caught.value)
+
+
+def test_reset_replicas_may_be_zero_and_timeout_may_be_set() -> None:
+    loaded = settings.load_reset_settings({**RESET_ENV, "WALLET_RESET_REPLICAS": "0", "WALLET_RESET_TIMEOUT_S": "5"})
+    assert (loaded.replicas, loaded.timeout_s) == (0, 5)
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "soon"])
+def test_reset_timeout_must_be_a_positive_integer(value: str) -> None:
+    with pytest.raises(settings.SettingsError, match="WALLET_RESET_TIMEOUT_S"):
+        settings.load_reset_settings({**RESET_ENV, "WALLET_RESET_TIMEOUT_S": value})

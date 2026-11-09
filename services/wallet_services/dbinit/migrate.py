@@ -68,7 +68,7 @@ def plan(files: Iterable[MigrationFile], recorded: Mapping[int, str]) -> list[Mi
     return [by_version[v] for v in sorted(by_version) if v not in recorded]
 
 
-async def _recorded(conn: asyncpg.Connection) -> dict[int, str]:
+async def recorded(conn: asyncpg.Connection) -> dict[int, str]:
     rows = await conn.fetch("SELECT version, sha256 FROM schema_migrations")
     return {row["version"]: row["sha256"] for row in rows}
 
@@ -78,11 +78,11 @@ async def apply_migrations(conn: asyncpg.Connection) -> int:
     if await conn.fetchval("SELECT to_regclass('public.schema_migrations')") is None:
         await conn.execute(_CREATE_TABLE)
     applied = 0
-    for file in plan(load_files(), await _recorded(conn)):
+    for file in plan(load_files(), await recorded(conn)):
         async with conn.transaction():
             await conn.execute("SELECT pg_advisory_xact_lock($1)", ADVISORY_LOCK_KEY)
             # Re-check under the lock: a concurrent db-init may have applied it meanwhile.
-            if file.version in await _recorded(conn):
+            if file.version in await recorded(conn):
                 continue
             await conn.execute(file.sql)
             await conn.execute(
