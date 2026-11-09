@@ -5,7 +5,7 @@ Spec: `DESIGN.md` (visual) and `SCREENS.md` (behaviour). Both are read-only (roo
 ## Commands (run from `frontend/`, fnm active)
 
 ```bash
-npm run dev          # Vite, proxies /api to localhost:8000
+npm run dev          # Vite, proxies /api to WALLET_API_TARGET (default http://localhost:8000, D192)
 npm run dev:mock     # MSW mock API, no backend needed; scenario picker in the dev toolbar
 npm test             # vitest run (jsdom)
 npm run typecheck
