@@ -1,7 +1,5 @@
 """Test doubles for the asyncpg pool. Production code never imports this module."""
 
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 
 from wallet_services.settings import ServiceSettings
@@ -32,21 +30,44 @@ class FakeConn:
 
 
 class FakePool:
-    def __init__(self, conn: FakeConn | None = None, *, acquire_error: BaseException | None = None) -> None:
-        self.conn = conn or FakeConn()
+    """asyncpg's pool protocol as the services use it: `await acquire(timeout=)`, `release()`, and the size readers.
+
+    `idle` drops by one per held connection and rises again on release, so a test can see whether
+    the sizes were read before or after the release.
+    """
+
+    def __init__(self, conn: Any = None, *, acquire_error: BaseException | None = None,
+                 size: int = 1, idle: int = 1, max_size: int = 10) -> None:
+        self.conn = conn if conn is not None else FakeConn()
         self.acquire_error = acquire_error
         self.acquire_timeouts: list[float | None] = []
+        self.size, self.idle, self.max_size = size, idle, max_size
+        self.held = 0
+        self.released = 0
         self.closed = False
 
-    @asynccontextmanager
-    async def _acquire(self) -> AsyncIterator[FakeConn]:
+    async def acquire(self, *, timeout: float | None = None) -> Any:
+        self.acquire_timeouts.append(timeout)
         if self.acquire_error is not None:
             raise self.acquire_error
-        yield self.conn
+        self.held += 1
+        self.idle = max(self.idle - 1, 0)
+        return self.conn
 
-    def acquire(self, *, timeout: float | None = None) -> Any:
-        self.acquire_timeouts.append(timeout)
-        return self._acquire()
+    async def release(self, conn: Any) -> None:
+        assert conn is self.conn
+        self.held -= 1
+        self.released += 1
+        self.idle += 1
+
+    def get_size(self) -> int:
+        return self.size
+
+    def get_idle_size(self) -> int:
+        return self.idle
+
+    def get_max_size(self) -> int:
+        return self.max_size
 
     async def close(self) -> None:
         self.closed = True

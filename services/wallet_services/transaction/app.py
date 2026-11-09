@@ -13,7 +13,7 @@ from wallet_contract.models.transactions import TransferCreate
 
 from wallet_services import events
 from wallet_services.common import base_app
-from wallet_services.db import create_writer_pool
+from wallet_services.db import create_writer_pool, failure_attrs
 from wallet_services.errors import ApiError
 from wallet_services.http import make_client
 from wallet_services.settings import ServiceSettings, need
@@ -26,14 +26,7 @@ def _report(error: ApiError) -> None:
     if error.status < 500:
         events.emit("transfer.rejected", code=error.code.value)
         return
-    cause = error.cause
-    events.emit(
-        "transfer.failed",
-        code=error.code.value,
-        phase=error.phase,
-        exception=type(cause).__name__ if cause else None,
-        sqlstate=getattr(cause, "sqlstate", None),
-    )
+    events.emit("transfer.failed", **failure_attrs(error))
 
 
 def create_app(

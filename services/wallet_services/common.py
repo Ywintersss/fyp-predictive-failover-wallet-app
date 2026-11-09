@@ -11,29 +11,25 @@ from prometheus_client import make_asgi_app
 from wallet_contract.models.status import DbRole, ServiceName, ServiceStatus
 
 from wallet_services.context import RequestContextMiddleware
-from wallet_services.db import ACQUIRE_TIMEOUT_S, classify_db_error
-from wallet_services.errors import install_handlers
+from wallet_services.db import failure_attrs, run_on
+from wallet_services.errors import ApiError, install_handlers
 from wallet_services.events import emit
-from wallet_services.metrics import DB_ERRORS
 
 Lifespan = Callable[[FastAPI], AbstractAsyncContextManager[None]]
 
 
-def report_db_failure(exc: BaseException, *, route: str) -> None:
-    """Count and explain a database failure (db.failed is emitted by A2 and S1)."""
-    code = classify_db_error(exc)
-    DB_ERRORS.labels(code=code.value).inc()
-    emit("db.failed", route=route, code=code.value, exception=type(exc).__name__, sqlstate=getattr(exc, "sqlstate", None))
+def report_db_failure(error: ApiError, *, route: str) -> None:
+    """Explain a database failure (db.failed: A2, S1, the Query and Notification routes). db_failure() counted it."""
+    emit("db.failed", route=route, **failure_attrs(error))
 
 
 async def check_status(pool: Any, service: ServiceName) -> ServiceStatus:
     """S1: one timed `pg_is_in_recovery()`. Any error is reported as unreachable, never raised."""
     started = time.perf_counter()
     try:
-        async with pool.acquire(timeout=ACQUIRE_TIMEOUT_S) as conn:
-            in_recovery = await conn.fetchval("SELECT pg_is_in_recovery()")
-    except Exception as exc:  # noqa: BLE001  # S1 always answers 200 (G7)
-        report_db_failure(exc, route="s1")
+        in_recovery = await run_on(pool, lambda conn: conn.fetchval("SELECT pg_is_in_recovery()"))
+    except ApiError as error:  # S1 always answers 200 (G7)
+        report_db_failure(error, route="s1")
         return ServiceStatus(
             service=service, db_reachable=False, db_role=DbRole.UNKNOWN, latency_ms=None, checked_at=datetime.now(UTC)
         )

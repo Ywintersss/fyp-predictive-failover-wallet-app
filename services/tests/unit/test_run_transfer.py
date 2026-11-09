@@ -1,6 +1,4 @@
 import uuid
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -10,6 +8,7 @@ import pytest
 from asyncpg import exceptions as pg
 from wallet_contract.models.transactions import TransferCreate
 
+from tests.unit.fakes import FakePool
 from wallet_services.errors import ApiError
 from wallet_services.transaction.logic import run_transfer
 
@@ -67,16 +66,8 @@ class ScriptedConn:
         raise AssertionError(query)
 
 
-class OnePool:
-    def __init__(self, conn: ScriptedConn) -> None:
-        self.conn = conn
-
-    def acquire(self, *, timeout: float | None = None) -> Any:
-        @asynccontextmanager
-        async def cm() -> AsyncIterator[ScriptedConn]:
-            yield self.conn
-
-        return cm()
+def OnePool(conn: ScriptedConn, **sizes: Any) -> FakePool:  # noqa: N802  # reads like the class it was
+    return FakePool(conn, **sizes)
 
 
 def _body(sender: uuid.UUID = HIGH, receiver: uuid.UUID = LOW, amount: str = "10.00") -> TransferCreate:
@@ -123,7 +114,7 @@ async def test_failure_before_commit_is_503(error: BaseException) -> None:
     conn = ScriptedConn(fail_on="UPDATE", error=error)
     with pytest.raises(ApiError) as caught:
         await run_transfer(OnePool(conn), _body())
-    assert (caught.value.status, caught.value.code, caught.value.phase) == (503, "DB_UNAVAILABLE", "db")
+    assert (caught.value.status, caught.value.code, caught.value.phase) == (503, "DB_UNAVAILABLE", "query")
     assert conn.tx.rolled_back
 
 
@@ -147,15 +138,58 @@ async def test_bug_before_commit_is_500() -> None:
 
 
 async def test_acquire_timeout_is_503() -> None:
-    class DeadPool:
-        def acquire(self, *, timeout: float | None = None) -> Any:
-            @asynccontextmanager
-            async def cm() -> AsyncIterator[None]:
-                raise TimeoutError
-                yield  # pragma: no cover
-
-            return cm()
-
     with pytest.raises(ApiError) as caught:
-        await run_transfer(DeadPool(), _body())
+        await run_transfer(FakePool(acquire_error=TimeoutError()), _body())
     assert (caught.value.status, caught.value.code) == (503, "DB_UNAVAILABLE")
+
+
+# ---- the phase split and pool sizes (D186, brief 4.4) -------------------------------------
+
+
+async def test_acquire_failure_is_phase_acquire_with_the_pool_sizes() -> None:
+    # A full pool: size == max and nothing idle. That is how acquire tells a wait from a connect.
+    pool = FakePool(acquire_error=TimeoutError(), size=10, idle=0, max_size=10)
+    with pytest.raises(ApiError) as caught:
+        await run_transfer(pool, _body())
+    assert caught.value.phase == "acquire"
+    assert caught.value.pool == {"pool_size": 10, "pool_idle": 0, "pool_max": 10}
+    assert pool.released == 0  # nothing was acquired, so nothing is released
+
+
+async def test_query_failure_is_phase_query_and_sizes_are_read_before_release() -> None:
+    pool = OnePool(ScriptedConn(fail_on="UPDATE", error=ConnectionResetError()), size=3, idle=3, max_size=10)
+    with pytest.raises(ApiError) as caught:
+        await run_transfer(pool, _body())
+    assert caught.value.phase == "query"
+    # Read while this request still held its connection: one fewer idle than after the release.
+    assert caught.value.pool == {"pool_size": 3, "pool_idle": 2, "pool_max": 10}
+    assert (pool.released, pool.held) == (1, 0)
+
+
+async def test_commit_failure_is_phase_commit_and_releases() -> None:
+    pool = OnePool(ScriptedConn(commit_error=ConnectionResetError()))
+    with pytest.raises(ApiError) as caught:
+        await run_transfer(pool, _body())
+    assert (caught.value.phase, caught.value.pool is not None) == ("commit", True)
+    assert (pool.released, pool.held) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    "conn",
+    [ScriptedConn(), ScriptedConn(balance="1.0000"), ScriptedConn(currencies={LOW: "MYR", HIGH: "SGD"}),
+     ScriptedConn(fail_on="INSERT", error=pg.UndefinedColumnError("x"))],
+    ids=["success", "insufficient", "currency", "bug"],
+)
+async def test_the_connection_is_released_on_every_path(conn: ScriptedConn) -> None:
+    pool = OnePool(conn)
+    try:
+        await run_transfer(pool, _body())
+    except ApiError:
+        pass
+    assert (pool.released, pool.held) == (1, 0)
+
+
+async def test_rejections_inside_the_transaction_are_labelled_query() -> None:
+    with pytest.raises(ApiError) as caught:
+        await run_transfer(OnePool(ScriptedConn(balance="1.0000")), _body())
+    assert (caught.value.code, caught.value.phase, caught.value.pool) == ("INSUFFICIENT_FUNDS", "query", None)

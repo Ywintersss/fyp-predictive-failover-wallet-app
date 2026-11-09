@@ -22,16 +22,23 @@ MESSAGES: Final = {
 
 
 class ApiError(Exception):
-    """An error answered with an envelope. `phase` and `cause` feed the transfer.failed event."""
+    """An error answered with an envelope. `phase`, `cause` and `pool` feed the failure events (D186)."""
 
     def __init__(
-        self, status: int, code: ErrorCode, *, phase: str | None = None, cause: BaseException | None = None
+        self,
+        status: int,
+        code: ErrorCode,
+        *,
+        phase: str | None = None,
+        cause: BaseException | None = None,
+        pool: dict[str, int | None] | None = None,
     ) -> None:
         super().__init__(code.value)
         self.status = status
         self.code = code
         self.phase = phase
         self.cause = cause
+        self.pool = pool
 
 
 def envelope_response(status: int, code: ErrorCode, message: str | None = None) -> JSONResponse:

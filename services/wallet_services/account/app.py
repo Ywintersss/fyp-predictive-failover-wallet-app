@@ -13,7 +13,7 @@ from wallet_contract.models.status import ServiceName
 
 from wallet_services import events
 from wallet_services.common import base_app, report_db_failure
-from wallet_services.db import ACQUIRE_TIMEOUT_S, classify_db_error, create_writer_pool, status_for
+from wallet_services.db import create_writer_pool, run_on
 from wallet_services.errors import ApiError
 from wallet_services.settings import ServiceSettings, need
 
@@ -23,8 +23,7 @@ _SELECT_ACCOUNT = "SELECT id, owner_name, currency, balance, created_at, updated
 
 
 async def read_account(pool: Any, account_id: UUID) -> Any:
-    async with pool.acquire(timeout=ACQUIRE_TIMEOUT_S) as conn:
-        return await conn.fetchrow(_SELECT_ACCOUNT, account_id)
+    return await run_on(pool, lambda conn: conn.fetchrow(_SELECT_ACCOUNT, account_id))
 
 
 def account_response(row: Any) -> JSONResponse:
@@ -53,10 +52,9 @@ def create_app(settings: ServiceSettings, *, pool_factory: PoolFactory = create_
     async def get_account(account_id: UUID, request: Request) -> JSONResponse:
         try:
             row = await read_account(request.app.state.pool, account_id)
-        except Exception as exc:
-            report_db_failure(exc, route="a2")
-            code = classify_db_error(exc)
-            raise ApiError(status_for(code), code, cause=exc) from exc
+        except ApiError as error:
+            report_db_failure(error, route="a2")
+            raise
         if row is None:
             raise ApiError(404, ErrorCode.ACCOUNT_NOT_FOUND)
         return account_response(row)

@@ -13,10 +13,10 @@ from wallet_contract.models.accounts import Account
 from wallet_contract.models.transactions import Transfer, TransferCreate
 
 from wallet_services.context import forward_headers
-from wallet_services.db import ACQUIRE_TIMEOUT_S, classify_db_error, status_for
+from wallet_services.db import db_failure, run_on
 from wallet_services.errors import ApiError
 from wallet_services.events import emit
-from wallet_services.metrics import DB_ERRORS, UPSTREAM_ERRORS
+from wallet_services.metrics import UPSTREAM_ERRORS
 
 _LOCK: Final = "SELECT id, currency, balance FROM accounts WHERE id = $1 FOR UPDATE"
 _STORED: Final = """
@@ -136,7 +136,7 @@ async def _locked_transfer(conn: asyncpg.Connection, body: TransferCreate) -> tu
         for account_id in lock_order(body.from_account_id, body.to_account_id):
             row = await conn.fetchrow(_LOCK, account_id)
             if row is None:
-                raise ApiError(404, ErrorCode.ACCOUNT_NOT_FOUND, phase="db")
+                raise ApiError(404, ErrorCode.ACCOUNT_NOT_FOUND, phase="query")
             accounts[account_id] = row
         # After the locks: a concurrent duplicate waits on them, then finds the first request's row.
         stored = await conn.fetchrow(_STORED, body.id)
@@ -144,9 +144,9 @@ async def _locked_transfer(conn: asyncpg.Connection, body: TransferCreate) -> tu
             raise _Repeat(stored)
         sender, receiver = accounts[body.from_account_id], accounts[body.to_account_id]
         if sender["currency"] != receiver["currency"]:
-            raise ApiError(422, ErrorCode.CURRENCY_MISMATCH, phase="db")
+            raise ApiError(422, ErrorCode.CURRENCY_MISMATCH, phase="query")
         if sender["balance"] < body.amount:
-            raise ApiError(422, ErrorCode.INSUFFICIENT_FUNDS, phase="db")
+            raise ApiError(422, ErrorCode.INSUFFICIENT_FUNDS, phase="query")
         debit = await conn.fetchrow(_DEBIT, body.from_account_id, body.amount)
         credit = await conn.fetchrow(_CREDIT, body.to_account_id, body.amount)
         try:
@@ -179,26 +179,21 @@ async def _locked_transfer(conn: asyncpg.Connection, body: TransferCreate) -> tu
 async def _answer_repeat(conn: asyncpg.Connection, repeat: _Repeat, body: TransferCreate) -> tuple[int, Transfer]:
     stored = repeat.stored if repeat.stored is not None else await conn.fetchrow(_STORED, body.id)
     if stored is None or not same_transfer(stored, body):
-        raise ApiError(409, ErrorCode.IDEMPOTENCY_CONFLICT, phase="db")
+        raise ApiError(409, ErrorCode.IDEMPOTENCY_CONFLICT, phase="query")
     return 200, _stored_result(stored)
 
 
 async def run_transfer(pool: Any, body: TransferCreate) -> tuple[int, Transfer]:
-    """One transaction on the primary. Raises ApiError for every non-2xx answer."""
-    try:
-        async with pool.acquire(timeout=ACQUIRE_TIMEOUT_S) as conn:
+    """One transaction on the primary. Raises ApiError for every non-2xx answer (phases: D186)."""
+
+    async def work(conn: asyncpg.Connection) -> tuple[int, Transfer]:
+        try:
             try:
                 return await _locked_transfer(conn, body)
             except _Repeat as repeat:
                 return await _answer_repeat(conn, repeat, body)
-    except ApiError:
-        raise
-    except _CommitFailed as failed:
-        cause = failed.__cause__ or failed
-        code = classify_db_error(cause, commit_sent=True)
-        DB_ERRORS.labels(code=code.value).inc()
-        raise ApiError(500, code, phase="commit", cause=cause) from failed
-    except Exception as exc:
-        code = classify_db_error(exc)
-        DB_ERRORS.labels(code=code.value).inc()
-        raise ApiError(status_for(code), code, phase="db", cause=exc) from exc
+        except _CommitFailed as failed:
+            # Read the sizes now, before run_on releases the connection.
+            raise db_failure(failed.__cause__ or failed, phase="commit", pool=pool, commit_sent=True) from failed
+
+    return await run_on(pool, work)

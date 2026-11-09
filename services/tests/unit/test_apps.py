@@ -242,3 +242,85 @@ def test_t1_upstream_failure_is_503_and_failed_event(capsys: pytest.CaptureFixtu
     assert failed[0]["attrs"]["phase"] == "existence_check"
     assert failed[0]["attrs"]["code"] == "UPSTREAM_UNAVAILABLE"
     assert all(e["request_id"] == request_id for e in events)
+
+
+# ---- failure event attributes (D186) ----------------------------------------------------------
+
+POOL_KEYS = {"pool_size", "pool_idle", "pool_max"}
+
+
+@pytest.mark.parametrize(
+    ("pool", "phase"),
+    [(FakePool(acquire_error=TimeoutError(), size=10, idle=0), "acquire"),
+     (FakePool(FakeConn(error=pg.QueryCanceledError("x")), size=2, idle=2), "query")],
+)
+def test_a2_db_failed_carries_phase_and_pool_sizes(pool: FakePool, phase: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with _account_client(pool) as client:
+        capsys.readouterr()
+        client.get(f"/api/accounts/{ACCOUNT_ID}")
+    (event,) = [e for e in _events(capsys.readouterr().out) if e["event_type"] == "db.failed"]
+    assert set(event["attrs"]) == {"route", "code", "phase", "exception", "sqlstate"} | POOL_KEYS
+    assert (event["attrs"]["route"], event["attrs"]["phase"]) == ("a2", phase)
+    assert event["attrs"]["pool_max"] == 10
+    assert pool.held == 0
+
+
+def test_s1_db_failed_carries_phase_and_pool_sizes(capsys: pytest.CaptureFixture[str]) -> None:
+    pool = FakePool(acquire_error=ConnectionRefusedError(), size=0, idle=0)
+    with _account_client(pool) as client:
+        capsys.readouterr()
+        assert client.get("/api/status/account").json()["db_reachable"] is False
+    (event,) = [e for e in _events(capsys.readouterr().out) if e["event_type"] == "db.failed"]
+    assert event["attrs"]["route"] == "s1"
+    assert {k: event["attrs"][k] for k in ("phase", *sorted(POOL_KEYS))} == {
+        "phase": "acquire", "pool_idle": 0, "pool_max": 10, "pool_size": 0,
+    }
+
+
+def test_s1_and_a2_release_their_connection() -> None:
+    pool = FakePool(FakeConn(row=ROW, value=False))
+    with _account_client(pool) as client:
+        client.get("/api/status/account")
+        client.get(f"/api/accounts/{ACCOUNT_ID}")
+    assert (pool.released, pool.held) == (2, 0)
+
+
+def _accounts_exist(request: httpx2.Request) -> httpx2.Response:
+    account_id = request.url.path.rsplit("/", 1)[1]
+    return httpx2.Response(200, json={**ROW, "id": account_id, "balance": "10000.0000",
+                                      "created_at": AT.isoformat(), "updated_at": AT.isoformat()})
+
+
+def test_t1_rejection_in_the_transaction_has_no_phase(capsys: pytest.CaptureFixture[str]) -> None:
+    from tests.unit.test_run_transfer import HIGH, LOW, ScriptedConn
+
+    pool = FakePool(ScriptedConn(balance="1.0000"))
+    with _transaction_client(pool, _accounts_exist) as client:
+        capsys.readouterr()
+        response = client.post("/api/transfers", json=_transfer_body(from_account_id=str(HIGH), to_account_id=str(LOW)))
+    assert response.json()["error"]["code"] == "INSUFFICIENT_FUNDS"
+    events = _events(capsys.readouterr().out)
+    assert [(e["event_type"], e["attrs"]) for e in events] == [("transfer.rejected", {"code": "INSUFFICIENT_FUNDS"})]
+
+
+def test_t1_db_failure_event_has_phase_and_pool_sizes(capsys: pytest.CaptureFixture[str]) -> None:
+    pool = FakePool(acquire_error=TimeoutError(), size=10, idle=0)
+    with _transaction_client(pool, _accounts_exist) as client:
+        capsys.readouterr()
+        assert client.post("/api/transfers", json=_transfer_body()).status_code == 503
+    (event,) = [e for e in _events(capsys.readouterr().out) if e["event_type"] == "transfer.failed"]
+    assert event["attrs"] == {
+        "code": "DB_UNAVAILABLE", "phase": "acquire", "exception": "TimeoutError", "sqlstate": None,
+        "pool_size": 10, "pool_idle": 0, "pool_max": 10,
+    }
+
+
+def test_t1_existence_check_failure_has_null_pool_sizes(capsys: pytest.CaptureFixture[str]) -> None:
+    # One event shape for transfer.failed: the pool keys are always there, null when the pool was not involved.
+    with _transaction_client(FakePool(), lambda _r: httpx2.Response(503, json={})) as client:
+        capsys.readouterr()
+        client.post("/api/transfers", json=_transfer_body())
+    (event,) = [e for e in _events(capsys.readouterr().out) if e["event_type"] == "transfer.failed"]
+    assert {k: event["attrs"][k] for k in ("phase", "pool_size", "pool_idle", "pool_max")} == {
+        "phase": "existence_check", "pool_size": None, "pool_idle": None, "pool_max": None,
+    }
