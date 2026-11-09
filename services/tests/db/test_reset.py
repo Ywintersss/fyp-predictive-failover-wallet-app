@@ -14,6 +14,11 @@ pytestmark = pytest.mark.db
 
 TWO = {"WALLET_RESET_REPLICAS": "2"}
 
+# The seed rows _dirty() changes: 10 sends, 11 receives, 12 gets a new name. The A1-style
+# account it creates is deleted by the reset, not restored, so it is not in this set.
+SENDER, RECEIVER, EDITED = seed_account_id(10), seed_account_id(11), seed_account_id(12)
+DIRTIED_SEEDS = frozenset({SENDER, RECEIVER, EDITED})
+
 # Every column of every account, in one text digest. Compared within one session, so TimeZone is the same.
 _TABLE_DIGEST = """
 SELECT md5(string_agg(row(id, owner_name, currency, balance, created_at, updated_at)::text, ',' ORDER BY id))
@@ -42,7 +47,7 @@ async def _digests(conn: asyncpg.Connection) -> tuple[str, str]:
 
 async def _dirty() -> None:
     """Transfers, a top-up, one A1-style account, a notification and one edited seed name."""
-    sender, receiver, edited = seed_account_id(10), seed_account_id(11), seed_account_id(12)
+    sender, receiver, edited = SENDER, RECEIVER, EDITED
     created, transfer, topup = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     conn = await connect_init("wallet_owner", "WALLET_OWNER_PASSWORD", "wallet")
     try:
@@ -75,8 +80,8 @@ async def test_reset_restores_the_fresh_seed_on_the_primary_and_a_replica() -> N
     assert code == 0
     attrs = _event(lines, "reset.completed")
     assert attrs["transactions_removed"] >= 2 and attrs["notifications_removed"] >= 1
-    # Seeds 10, 11 and 12 changed; the A1-style account is deleted, not restored. More if T1 tests ran earlier.
-    assert attrs["accounts_deleted"] >= 1 and attrs["accounts_restored"] >= 3
+    # A lower bound: leftovers from other database tests (the T1 tests) restore more rows.
+    assert attrs["accounts_deleted"] >= 1 and attrs["accounts_restored"] >= len(DIRTIED_SEEDS)
     assert (attrs["replicas_expected"], attrs["replicas_caught_up"]) == (2, 2)
 
     primary = await connect_init("wallet_owner", "WALLET_OWNER_PASSWORD", "wallet")
