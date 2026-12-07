@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from wallet_contract.models.accounts import Account, AccountCreate
-from wallet_contract.models.loadgen import LoadgenStatus
+from wallet_contract.models.loadgen import LoadgenStatus, RunMode
 from wallet_contract.models.notifications import NotificationPage
 from wallet_contract.models.query import HistoryRow, MonthSummary
 from wallet_contract.models.status import ServiceStatus
@@ -162,6 +162,42 @@ def test_loadgen_status_states() -> None:
     assert idle.state == "idle"
     with pytest.raises(ValidationError):
         LoadgenStatus.model_validate({**idle.model_dump(mode="json"), "state": "paused"})
+
+
+# --- L1 mode (plan 4.1, D368) ----------------------------------------------
+
+_L1_030 = {"state": "running", "run_id": "r-20261208T090000Z-a3f9", "ends_at": None, "checked_at": NOW.isoformat()}
+
+
+def test_run_mode_values() -> None:
+    assert {m.value for m in RunMode} == {"evaluation", "demo"}
+
+
+def test_loadgen_status_0_3_0_payload_still_validates_with_mode_none() -> None:
+    # A Load Generator on contract 0.3.0 sends no mode; the wallet reads that as evaluation.
+    assert LoadgenStatus.model_validate(_L1_030).mode is None
+
+
+@pytest.mark.parametrize("mode", ["demo", "evaluation", None])
+def test_loadgen_status_accepts_each_mode(mode: str | None) -> None:
+    assert LoadgenStatus.model_validate({**_L1_030, "mode": mode}).mode == mode
+
+
+def test_loadgen_status_rejects_unknown_mode() -> None:
+    with pytest.raises(ValidationError):
+        LoadgenStatus.model_validate({**_L1_030, "mode": "rehearsal"})
+
+
+def test_loadgen_status_still_ignores_extra_fields() -> None:
+    # No model_config change (plan 4.1): extra stays "ignore".
+    status = LoadgenStatus.model_validate({**_L1_030, "mode": "demo", "later_field": 1})
+    assert "later_field" not in status.model_dump()
+
+
+def test_loadgen_status_mode_is_optional_in_openapi(openapi_spec: dict[str, object]) -> None:
+    schema = openapi_spec["components"]["schemas"]["LoadgenStatus"]  # type: ignore[index]
+    assert "mode" in schema["properties"]
+    assert "mode" not in schema.get("required", [])
 
 
 def test_month_summary_rejects_non_ascii_digits() -> None:

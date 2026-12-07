@@ -511,6 +511,7 @@ export interface components {
             checked_at: string;
             /** Ends At */
             ends_at: string | null;
+            mode?: components["schemas"]["RunMode"] | null;
             /** Run Id */
             run_id: string | null;
             state: components["schemas"]["RunState"];
@@ -645,6 +646,11 @@ export interface components {
             /** Items */
             items: components["schemas"]["Recipient"][];
         };
+        /**
+         * RunMode
+         * @enum {string}
+         */
+        RunMode: "evaluation" | "demo";
         /**
          * RunState
          * @enum {string}

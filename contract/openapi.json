@@ -354,6 +354,16 @@
             ],
             "title": "Ends At"
           },
+          "mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "run_id": {
             "anyOf": [
               {
@@ -598,6 +608,14 @@
         ],
         "title": "RecipientList",
         "type": "object"
+      },
+      "RunMode": {
+        "enum": [
+          "evaluation",
+          "demo"
+        ],
+        "title": "RunMode",
+        "type": "string"
       },
       "RunState": {
         "enum": [
