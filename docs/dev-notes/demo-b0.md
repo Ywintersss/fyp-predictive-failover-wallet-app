@@ -57,3 +57,10 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.0 on `main`, Section 
 - **Alternatives:** None.
 - **Affects:** None
 - **Needs review:** No
+
+### CC-136 · Decision · DEMO-B0 · 2026-12-07
+- **What:** Review outcome. The user accepted the stop report (`docs/checkpoints/demo-b0.md`) and deviations 1 to 6, and ruled on the three review points. (1) `fault` and `abort` keep the `DemoStatus` body on their 202; A5 returns it; no contract change. (2) The number allowlist has 10 fields, as built; plan v1.3 will list all 10. (3) A missing `X-Demo-Key` is answered with 422 `VALIDATION_ERROR` in the standard envelope (FastAPI's default for a required header, as the contract documents); a wrong key is 401 `DEMO_BAD_KEY`; only wrong keys count toward the 5-in-60-s lockout. A5's brief carries this. Deviation 1 (no worktree) applied to B0 only; B1, B2 and B3 each use their own worktree.
+- **Why:** User's review of 7 Dec. Closes the review items in CC-131.
+- **Alternatives:** None; these are rulings.
+- **Affects:** None in this repository. A5 (fault and abort bodies, missing and wrong key handling, lockout count); plan v1.3 (allowlist).
+- **Needs review:** No
