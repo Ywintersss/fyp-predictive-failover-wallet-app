@@ -17,10 +17,16 @@ EXPECTED_CODES = {
     "DB_UNAVAILABLE",
     "UPSTREAM_UNAVAILABLE",
     "INTERNAL_ERROR",
+    "DEMO_BUSY",
+    "DEMO_BAD_KEY",
+    "DEMO_WRONG_PHASE",
+    "DEMO_NOT_RUNNING",
+    "DEMO_BLOCKED",
+    "DEMO_RATE_LIMITED",
 }
 
 
-def test_error_codes_match_screens_2_2_plus_cc_004() -> None:
+def test_error_codes_match_screens_2_2_plus_cc_004_and_demo() -> None:
     assert {c.value for c in ErrorCode} == EXPECTED_CODES
 
 
@@ -70,3 +76,19 @@ def test_error_responses_always_adds_500_and_lists_codes() -> None:
     assert responses[503]["model"] is ErrorEnvelope
     assert "DB_UNAVAILABLE, UPSTREAM_UNAVAILABLE" in responses[503]["description"]
     assert "INTERNAL_ERROR" in responses[500]["description"]
+
+
+@pytest.mark.parametrize(
+    ("code", "retryable"),
+    [
+        ("DEMO_BUSY", True),
+        ("DEMO_BAD_KEY", False),
+        ("DEMO_WRONG_PHASE", False),
+        ("DEMO_NOT_RUNNING", False),
+        ("DEMO_BLOCKED", True),
+        ("DEMO_RATE_LIMITED", True),
+    ],
+)
+def test_demo_codes_retryable_flags(code: str, retryable: bool) -> None:
+    # Ruling of 7 Dec: busy, blocked and rate limited may work later; the others will not.
+    assert RETRYABLE[ErrorCode(code)] is retryable

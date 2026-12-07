@@ -69,8 +69,8 @@ describe("isErrorEnvelope", () => {
     expect(isErrorEnvelope("DB_UNAVAILABLE")).toBe(false);
   });
 
-  test("ERROR_CODES has the contract's 10 codes", () => {
-    expect(ERROR_CODES).toHaveLength(10);
+  test("ERROR_CODES has the contract's 16 codes", () => {
+    expect(ERROR_CODES).toHaveLength(16);
   });
 });
 

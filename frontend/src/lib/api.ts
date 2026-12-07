@@ -20,6 +20,12 @@ export const ERROR_CODES = [
   "DB_UNAVAILABLE",
   "UPSTREAM_UNAVAILABLE",
   "INTERNAL_ERROR",
+  "DEMO_BUSY",
+  "DEMO_BAD_KEY",
+  "DEMO_WRONG_PHASE",
+  "DEMO_NOT_RUNNING",
+  "DEMO_BLOCKED",
+  "DEMO_RATE_LIMITED",
 ] as const satisfies readonly ErrorCode[];
 
 // Compile-time check: fails typecheck if the contract gains a code this list lacks.

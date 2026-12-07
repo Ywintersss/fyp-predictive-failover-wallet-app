@@ -441,10 +441,11 @@ export interface components {
         };
         /**
          * ErrorCode
-         * @description Codes from SCREENS.md Section 2.2, plus TRANSACTION_NOT_FOUND and INTERNAL_ERROR (CC-004).
+         * @description Codes from SCREENS.md Section 2.2, plus TRANSACTION_NOT_FOUND and INTERNAL_ERROR (CC-004),
+         *     plus the DEMO_* codes of the Experiment Control API (CC-128).
          * @enum {string}
          */
-        ErrorCode: "VALIDATION_ERROR" | "SAME_ACCOUNT" | "CURRENCY_MISMATCH" | "INSUFFICIENT_FUNDS" | "ACCOUNT_NOT_FOUND" | "TRANSACTION_NOT_FOUND" | "IDEMPOTENCY_CONFLICT" | "DB_UNAVAILABLE" | "UPSTREAM_UNAVAILABLE" | "INTERNAL_ERROR";
+        ErrorCode: "VALIDATION_ERROR" | "SAME_ACCOUNT" | "CURRENCY_MISMATCH" | "INSUFFICIENT_FUNDS" | "ACCOUNT_NOT_FOUND" | "TRANSACTION_NOT_FOUND" | "IDEMPOTENCY_CONFLICT" | "DB_UNAVAILABLE" | "UPSTREAM_UNAVAILABLE" | "INTERNAL_ERROR" | "DEMO_BUSY" | "DEMO_BAD_KEY" | "DEMO_WRONG_PHASE" | "DEMO_NOT_RUNNING" | "DEMO_BLOCKED" | "DEMO_RATE_LIMITED";
         /** ErrorEnvelope */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];

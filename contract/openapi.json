@@ -189,7 +189,7 @@
         "type": "object"
       },
       "ErrorCode": {
-        "description": "Codes from SCREENS.md Section 2.2, plus TRANSACTION_NOT_FOUND and INTERNAL_ERROR (CC-004).",
+        "description": "Codes from SCREENS.md Section 2.2, plus TRANSACTION_NOT_FOUND and INTERNAL_ERROR (CC-004),\nplus the DEMO_* codes of the Experiment Control API (CC-128).",
         "enum": [
           "VALIDATION_ERROR",
           "SAME_ACCOUNT",
@@ -200,7 +200,13 @@
           "IDEMPOTENCY_CONFLICT",
           "DB_UNAVAILABLE",
           "UPSTREAM_UNAVAILABLE",
-          "INTERNAL_ERROR"
+          "INTERNAL_ERROR",
+          "DEMO_BUSY",
+          "DEMO_BAD_KEY",
+          "DEMO_WRONG_PHASE",
+          "DEMO_NOT_RUNNING",
+          "DEMO_BLOCKED",
+          "DEMO_RATE_LIMITED"
         ],
         "title": "ErrorCode",
         "type": "string"
