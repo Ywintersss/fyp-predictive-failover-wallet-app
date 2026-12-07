@@ -203,7 +203,7 @@ jobs:
             report=$(docker run --rm --platform "linux/$arch" "$IMAGE@$pdigest" self-check)
             echo "linux/$arch: $report"
             echo "| linux/$arch | \`$pdigest\` (do not pin); \`$report\` |" >> "$GITHUB_STEP_SUMMARY"
-            if ! jq -e '.ok == true and (.python | startswith("3.13")) and .wallet_contract == "0.3.0" and .uvloop_importable == false' \
+            if ! jq -e '.ok == true and (.python | startswith("3.13")) and .wallet_contract == "0.4.0" and .uvloop_importable == false' \
                  <<< "$report" > /dev/null; then
               echo "::error::self-check failed on linux/$arch"
               exit 1
