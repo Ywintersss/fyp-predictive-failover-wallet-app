@@ -28,8 +28,17 @@ The wallet UI is a demo client. It is never part of a measured run, and Section 
 | Q7 | `GET /api/query/accounts/{id}/recipients?limit=5` | Replica |
 | N2 | `GET /api/notifications?account_id&limit&cursor` | Notification DB |
 | N3 | `POST /api/notifications/read` | Notification DB |
-| L1 | `GET /api/loadgen/status` | No database |
+| L1 | `GET /api/loadgen/status` | No database. Carries `mode` from contract v0.4.0 |
 | S1 | `GET /api/status/{service}` | Checks its database |
+| X1 | `GET /api/demo/status` | Experiment Control API |
+| X2 | `GET /api/demo/live?after_s=<int>` | Experiment Control API (its cache of the Load Generator's feed) |
+| X3 | `GET /api/demo/auth` | Experiment Control API, demo key |
+| X4 | `POST /api/demo/runs` | Experiment Control API, demo key |
+| X5 | `POST /api/demo/runs/current/fault` | Experiment Control API, demo key |
+| X6 | `POST /api/demo/runs/current/abort` | Experiment Control API, demo key |
+| X7 | `GET /ghosts/{ghost_id}.json` | Static file in the wallet build (`frontend/public/ghosts/`) |
+
+X1 to X6 reach the Experiment Control API, never a wallet database. In the hosted wallet, Vercel rewrites `/api/demo/*` to the control hostname and every other `/api/*` to the wallet hostname (phase plan 11.3), so the UI calls relative paths in both cases.
 
 Types come from the generated OpenAPI file at `src/api/schema.d.ts`. Nobody writes request or response types by hand.
 
@@ -52,29 +61,47 @@ Types come from the generated OpenAPI file at `src/api/schema.d.ts`. Nobody writ
 2. Nothing retries automatically. TanStack Query is configured with `retry: false` for queries and mutations, and `refetchOnWindowFocus: false`.
 3. Transfer and top-up IDs are UUIDv4 values from `crypto.randomUUID()`.
 4. The API client is `openapi-fetch`, created once and typed from `schema.d.ts`.
+5. The demo routes follow items 1 and 2: the same 5 second timeout and no automatic retry. A timed-out X4, X5 or X6 may still have reached the server, so the console never repeats it by itself; X1 shows what happened.
+6. The demo key travels only in the `X-Demo-Key` header and only on X3 to X6. It never goes in a URL, a log line or the debug block (the block shows `X-Demo-Key: [redacted]`).
 
 ### 1.5 Polling
 
-| What | Interval | Pauses when |
-|---|---|---|
-| L1 run status | 5s | Never |
-| N2 unread count | 30s | Read freeze, tab hidden |
-| S1 on `/status` | 5s | Read freeze, tab hidden, route left |
-| Q2 balance | No interval | Fetched on route entry and after a write |
+| What | Interval | Runs | Pauses when |
+|---|---|---|---|
+| L1 run status | 5s | Always | Never |
+| N2 unread count | 30s | Always | Read freeze, tab hidden |
+| S1 on `/status` | 5s | On `/status` | Read freeze, tab hidden, route left |
+| X1 demo status | 1s | On `/demo` | Tab hidden, route left. Never paused by the read freeze |
+| X2 live feed | 1s | On `/demo`, while X1's phase is `warming_up`, `fault_armed`, `observing` or `reporting` | Tab hidden, route left, any other phase. Never paused by the read freeze; the API refuses it outside a demo run anyway |
+| Q2 balance | No interval | Fetched on route entry and after a write | |
+
+X2 asks for the seconds after the newest one the page already holds, and omits `after_s` when it holds none (the API then returns every second so far). The API keeps the whole run in memory, so a tab that was hidden fills its gap on the next poll. X1 and X2 are the only requests besides L1 that the read-freeze guard lets through, and the guard tests name both.
 
 Everything else loads on demand.
 
-### 1.6 Read freeze during experiment runs
+### 1.6 Read freeze during evaluation runs
 
-When L1 reports `running`:
+L1 reports `state`, `run_id`, `ends_at`, `checked_at` and, from contract v0.4.0, `mode` (`evaluation`, `demo`, or null while idle). The wallet decides from it as follows:
 
-1. All requests stop except L1. That includes polling, route-entry fetches and "Check status".
-2. Send, top-up and open-account actions are disabled, with the run-lock banner explaining why.
+| L1 | Wallet |
+|---|---|
+| No answer yet since the page loaded | Frozen until the first answer |
+| `state` `idle` | Normal |
+| `state` `running` and `mode` exactly `"demo"` | Normal, with the demo-run banner (Section 3) |
+| `state` `running` and `mode` `evaluation`, null, missing, or any other value | Frozen |
+| The L1 request fails | Treated as idle. A generator that cannot answer is not driving a run. `/status` shows it as unreachable |
+
+While frozen:
+
+1. All requests stop except L1, and X1 and X2 on `/demo`. That includes polling, route-entry fetches and "Check status".
+2. Send, top-up, open-account and the demo lane's send are disabled, with the run-lock banner explaining why.
 3. Data already on screen stays visible, marked "Paused during experiment run".
 4. A write already in flight is allowed to finish.
-5. When L1 returns `idle`, the banner clears and the current route refetches once.
+5. When L1 stops reporting an evaluation run, the banner clears and the current route refetches once.
 
-If L1 itself fails, the UI treats the generator as idle. A generator that cannot answer is not driving a run. `/status` shows it as unreachable.
+A demo run never freezes the wallet. Supervisors can send money while the fault is on, and that is the point of the console.
+
+Why `mode` and not a switch: D198 rejected a demo switch because nothing would prove it was off during the evaluation runs. `mode` is set per run by the Load Generator, and anything other than exactly `"demo"` freezes, so an evaluation run, or an older Load Generator that sends no `mode`, still freezes the wallet (D368).
 
 The methodology states that the run lock is advisory. The real guarantee is procedural: the wallet is not used during measurement.
 
@@ -181,6 +208,9 @@ Mock scenario switcher (dev toolbar, MSW only), saved in `sessionStorage`:
 | `network-error` | Requests fail with a network error |
 | `replica-lag` | Q reads return data with an older `updated_at` |
 | `run-active` | L1 returns `running` |
+| `demo-active` | L1 returns `running` with `mode` `demo` |
+
+In mock mode, X1 to X6 run a simulated demo run on a compressed clock: Start moves through `preparing` and `warming_up` in a few seconds, Inject fault opens, and the run then passes `observing`, `reporting` and `resetting` with made-up live seconds, milestones and a report. X3 accepts the key `demo`. The existing `timeout` and `network-error` scenarios apply to the demo routes too.
 
 In prod builds, outcomes show only the user-facing text and the transaction ID with a copy button. The ID lets someone match a report against server logs.
 
@@ -200,12 +230,16 @@ Rejected attempts write nothing on the server, so the UI keeps its own list.
 
 Present on every route.
 
-1. **Header:** app name (links to `/`), navigation (Home, Activity, Notifications, Status), active account picker, notification bell with unread count, theme toggle.
-2. **Banners** under the header, in this order: run-lock, then connection-lost. Both can show at once.
+1. **Header:** app name (links to `/`), navigation (Home, Activity, Notifications, Status, Demo), active account picker, notification bell with unread count, theme toggle.
+2. **Banners** under the header, in this order: run-lock, demo-run, then connection-lost. Run-lock and demo-run never show together.
 3. **Main area:** forms max 560px wide, tables max 960px, centred.
 4. **Narrow screens (under 640px):** navigation moves into a `<details>` menu. The account picker stays visible.
 
 Connection-lost logic: the banner shows after any read fails with a timeout, network error or 503, and clears on the next successful read. Writes use the outcome model instead.
+
+Demo-run logic: the banner shows while L1 reports `running` with `mode` `demo`, on every route except `/demo`, and links to `/demo`.
+
+X1 and X2 failures never raise the connection-lost banner. They reach a different service, and `/demo` reports them itself (Section 4.10).
 
 ---
 
@@ -324,12 +358,123 @@ Connection-lost logic: the banner shows after any read fails with a timeout, net
 
 **Layout:** service health panel with one row per service: name, reachable (icon and word), database role (Primary, Replica, Unknown), response time, last checked. Below it, the Load Generator row: Idle, Running (with run ID and end time) or Unreachable.
 
-**Note on the page:** "Checks pause during experiment runs. Use Grafana to watch a run."
+**Note on the page:** "Checks pause during evaluation runs and continue during demo runs. Use Grafana to watch a run."
 
 ### 4.9 Not found and error boundary
 
 1. **`*` Not found:** "Page not found." with a "Go to home" link.
 2. **Error boundary:** wraps each route. "This page stopped working." Actions: "Reload" and "Go to home". In debug mode it also shows the error message and stack.
+
+### 4.10 `/demo` Demo console
+
+**Purpose:** run one failover live, with the presenter and both supervisors watching and sending their own transfers, and compare it with the recorded evaluation run.
+
+**Data:** X1 to X7, T1 and T3 (lane), Q2 (lane balance), L1 (through the shell).
+
+**Access:** no active account needed, and the page does not change it. Anyone can watch and use the lane. Start, Inject fault and Abort need the demo key.
+
+**Layout, top to bottom:**
+
+1. **Page header** "Demo console". Description: "Run a failover live and compare it with the recorded evaluation run."
+
+2. **Controls card.**
+   - Demo key field (DESIGN 10.8). "Check key" calls X3. 204: the field shows "Key accepted" and the key is kept in `sessionStorage` under `vl-demo-key` through `lib/storage.ts`. 401: "Key not accepted. Check it and try again." 429: "Too many wrong keys. Try again in a minute." "Forget key" clears it. A 401 from X4 to X6 also clears the stored key.
+   - Scenario, a segmented control: "Slow then crash" and "Slow, then recovers". Helper for the first: "The primary slows down, freezes 45 s later and is killed." For the second: "The primary slows down for 120 s and recovers by itself. A failover here is a false failover."
+   - Arm, a segmented control: "Reactive" and "Proactive (threshold 0.25)".
+   - From Start until the phase is `idle` again, both controls are disabled and show the running run's scenario and arm from X1, not this browser's earlier choice. Every viewer sees the same run.
+   - Buttons: Start (primary), Inject fault (danger), Abort (secondary).
+
+   | Button | Enabled when | Reason line when disabled |
+   |---|---|---|
+   | Start | phase `idle`, key accepted, no evaluation run | "Enter the demo key to use the controls." / "A run is in progress." / "The cluster is blocked. See the alert above." / "An evaluation run is in progress." |
+   | Inject fault | X1 `fault_enabled`, key accepted | "Inject fault opens after warm-up." (before `fault_armed`) / "The fault has been injected." (after) |
+   | Abort | phase `preparing` to `reporting`, key accepted | "Nothing to abort." / "The cluster is resetting." |
+
+   - While the phase is `fault_armed`, a line under Inject fault reads "Inject the fault by {time} or the run stops by itself ({n} s left)", from `fault_deadline`.
+   - Abort opens a dialog: "Abort this run? The load stops, the fault is removed and the cluster resets. This takes about 2 minutes." Buttons "Abort run" (danger) and "Keep running".
+   - X4, X5 and X6 answer 202 with a `DemoStatus`. The page shows it at once, and the next X1 poll replaces it.
+
+   Errors arrive in the contract's standard envelope; the code decides the alert:
+
+   | Response | Inline alert |
+   |---|---|
+   | 409 `DEMO_BUSY` | Warning. "Another run is in progress. Wait for it to finish." |
+   | 409 `DEMO_WRONG_PHASE` | Warning. "The fault can't be injected now." plus the server's message |
+   | 409 `DEMO_NOT_RUNNING` | Warning. "There is no run to abort." |
+   | 503 `DEMO_BLOCKED` | Danger. "The cluster needs manual recovery before the next run." plus the server's message, which names what it found |
+   | 401 `DEMO_BAD_KEY` | Danger. "Key not accepted. Check it and try again." |
+   | 429 `DEMO_RATE_LIMITED` | Warning. "Too many wrong keys. Controls unlock in a minute." |
+   | Timeout, no response, any other status or code (a 422 included), or a body that is not the envelope | Warning. "No answer from the control API. Check the phase list before pressing again." |
+
+3. **Phase step list** (DESIGN 10.8). Six steps in order, with the current one marked and the time it has run:
+
+   | Phase | Step label | Line under it |
+   |---|---|---|
+   | `preparing` | Preparing | Checking the cluster, resetting the data, 60 s of quiet. About 2 min |
+   | `warming_up` | Warming up | Load running. Waiting for 6 control-plane checks. About 70 s |
+   | `fault_armed` | Ready for fault | Press Inject fault |
+   | `observing` | Fault on | Watching for 83 s from the moment the fault reached the primary |
+   | `reporting` | Reporting | Stopping the load and reading the results |
+   | `resetting` | Resetting | Restoring the cluster for the next run. About 2 min |
+
+   - `idle` shows every step as not started, with "No run in progress", or with the last run's end reason (DESIGN 10.8 chips) and X1's message.
+   - `blocked` shows the danger alert from the table above in place of the list, with "The console checks again every 30 s."
+   - Phase changes are announced through a polite live region: "Phase: Fault on".
+   - **Milestones** sit under the steps as a list, sorted by time, not by arrival: label, local time, and seconds from injection (`+12.4 s`, `-3.0 s`, or blank until the injection is known). This list is also the chart's text alternative for the markers.
+
+   | Kind | Label |
+   |---|---|
+   | `load_started` | Load started |
+   | `fault_ready` | Fault ready |
+   | `fault_pressed` | Fault pressed |
+   | `fault_injected` | Fault reached the primary |
+   | `act` | Control plane acted |
+   | `primary_frozen` | Faulted member frozen (in a proactive run it is usually a replica by then, because the switchover came first) |
+   | `promotion` | New primary promoted |
+   | `first_failed_write` | Recovery clock starts (first failed transfer). It is timed when that transfer finished, so a faster failure sent after it can show as a red bar up to about 2 s earlier |
+   | `first_ack_after_promotion` | First transfer after promotion |
+   | `window_closed` | Window closed |
+   | `load_stopped` | Load stopped |
+
+   On EKS some milestones (the act, the freeze) arrive several seconds late because they are read through `kubectl exec`. They are placed by their own time when they arrive.
+
+4. **Live chart** (DESIGN 10.8). Card titled "Transfers per second".
+   - The live run's transfers ok and failed per second from X2, and the recorded run from X7 on the same axes, aligned at injection.
+   - "Compare with" select: the other arm's recorded run (default) or the same arm's. The ghost ID is `<scenario>-<arm>`, for example `slow-then-crash-reactive`.
+   - Live seconds are placed on the chart's axis as follows. Once X1 has a `fault_injected` milestone: `t_inj = t_s + (load_started.at - fault_injected.at)` in seconds, rounded to the whole second. Before that: `t_inj = t_s - newest t_s`, so the newest second sits at 0, and the card shows "0 is now until the fault reaches the primary."
+   - Before Start, the chart shows the recorded run only, with "Start a run to see live traffic."
+   - Under the chart, one line in words: "Last 10 s: this run {ok} ok, {failed} failed. Recorded run at the same point: {ok} ok, {failed} failed." A `<details>` "Show the numbers" holds the per-second table.
+
+5. **Your transfers** card (the lane).
+   - "Your account" select: Account 998, 999, 1000 (seed accounts, D374; IDs from `frontend/src/demo/accounts.ts`). Saved in `sessionStorage` under `vl-demo-lane-account`.
+   - "Send to" select: the other two.
+   - Amount input, default "1.00", same rules as `/send`.
+   - "Send" button. One press sends one T1 with a fresh UUIDv4; no review dialog. Disabled while this browser's previous attempt is in flight, and during the read freeze.
+   - The selected account's balance (Q2), fetched on entry and after each send, with "As of". The Load Generator also touches these accounts about every 14 s, so the balance moves between sends.
+   - Attempts list, newest first, this browser only: time, seconds from injection when known, to, amount, outcome badge, elapsed ms. Outcomes follow Section 2.2. An unknown attempt keeps "Check status" (T3 on the primary). Kept in `sessionStorage` under `vl-demo-lane`, at most 50 rows. They do not appear in `/activity` (Section 2.4 is unchanged).
+   - Helper: "Your transfers go through the same services as the load, so they fail when the load fails."
+
+6. **Report** card, while X1 carries a report (kept until the next Start).
+   - Header line: scenario, arm (with "threshold 0.25" or "control plane logging only"), outcome chip, run ID as ID text.
+   - A table with three columns: "This run (live estimate)", "{Arm}, evaluation" and "{Other arm}, evaluation". Rows: failed transfers in the window, time to recovery, first failed transfer (seconds from injection), first transfer after promotion (seconds from injection), promoted member. Each evaluation cell shows the results-pack figure with its statistic and n ("19.460 s, mean, n 5") and, on a second line, the recorded run's own value ("Recorded run 038d: 19.277 s").
+   - Note under the table: "Live estimates come from the Load Generator's records during the run. The evaluation figures come from the full analysis and are the ones the report uses."
+   - An aborted run, or one ended by a failed gate or an error, has no report. The step list's end reason and message say why.
+
+7. **Recent requests**: a data table of X2's 20 latest samples, newest first. Columns: seconds from injection (or since load start before injection), operation ("Transfer", "Balance read"), outcome chip (DESIGN 10.8), latency in ms ("n/a" when there is none). Caption "Latest 20 requests from the Load Generator". Not a live region; it changes every second.
+
+**States:**
+
+| State | Display |
+|---|---|
+| X1 has not answered since entry | Skeleton steps and "Connecting to the control API" |
+| X1 fails (timeout, no response, 5xx, non-JSON body such as a challenge page) | Warning alert "Lost contact with the control API. Showing the last state received." The last state stays. Start and Inject fault are disabled. Abort stays enabled if the last known phase allowed it. A failed poll never counts as `idle` |
+| X2 answers 404 `DEMO_NOT_RUNNING` at a phase edge | Ignored. The last data stays |
+| Watching without a key | Everything visible. Controls disabled with their reason lines |
+| Evaluation run in progress | X1 still polls, so the page stays current. Start and the lane are disabled with "An evaluation run is in progress." |
+| Two people press at once | The second gets a 409, shown inline. Neither browser repeats anything |
+| Mock mode | The simulated run of Section 2.3 |
+
+If nobody can reach the API mid-run, the run still ends safely: the load stops by itself after 420 s, Chaos Mesh removes the fault at its set duration, and a frozen primary is always killed (phase plan 5.3 item 5).
 
 ---
 

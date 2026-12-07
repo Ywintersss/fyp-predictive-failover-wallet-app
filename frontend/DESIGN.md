@@ -282,6 +282,43 @@ Components are hand-rolled on top of native elements. Native first: `<select>`, 
 | Run-lock banner | Info banner. "An experiment run is in progress. Sending and live updates are paused until it ends at {time}." |
 | Connection-lost banner | Warning banner. "Can't reach the wallet service. Showing the last data received." Clears on the next successful response |
 | Error boundary page | Full page. "This page stopped working." Actions: Reload, Go to home. In dev mode it also shows the error and stack |
+| Demo-run banner | Info banner. "A demo run is in progress. Transfers may fail or time out while the fault is on." Link "Open the demo console" to `/demo`. Not shown on `/demo` |
+
+### 10.8 Demo console
+
+| Component | Rules |
+|---|---|
+| Secret field | For the demo key. `type="password"`, `autocomplete="off"`, `spellcheck="false"`. An icon button "Show key" toggles visibility with `aria-pressed`. Once accepted, a success line with icon: "Key accepted". Never filled from a URL. The value never reaches the debug block or the console |
+| Phase step list | `<ol>`, one `<li>` per step, `aria-current="step"` on the current one. Each step: a state with icon plus word ("Done", "Now", "Next"), the label in `label-md`, the line under it in `body-sm fg-muted`, and for the current step the time it has run (`1:42`, tabular numerals). The current step has a 2px `accent` left edge, one of lime's allowed small surfaces. A row of six at 960px and wider, a vertical list below that |
+| Live chart | Inline SVG, no chart library. Width follows the card; height 240px, 200px under 640px. Section 10.8.1 has the details |
+| Report table | The Data table component with a header column. Each evaluation figure carries its statistic and n in `body-sm fg-muted` under the value. Live estimates are labelled "live estimate" in the column header, never only by position |
+| Phase chip | Status badge. `idle` "No run" (`bg-muted`, `fg`); `preparing` "Preparing", `warming_up` "Warming up", `reporting` "Reporting", `resetting` "Resetting" (info); `fault_armed` "Ready for fault" (`accent-subtle`, `accent-text`); `observing` "Fault on" (warning); `blocked` "Blocked" (danger) |
+| Run outcome chip | `failover` "Failover" (info); `false_failover` "False failover" (warning); `no_failover` "No failover" (`bg-muted`, `fg`). Colour does not say whether the outcome was right: a failover is right for slow then crash and wrong for slow, then recovers |
+| End reason chip | `completed` "Completed" (success); `aborted` "Aborted" (warning); `gate_failed` "Gate failed" (warning); `error` "Error" (danger) |
+| Request outcome chip | `ack` "Acknowledged" (success); `rejected` "Rejected" (`bg-muted`, `fg`); `timeout` "Timed out" (warning); `conn_error` "No connection" (warning); `server_error` "Server error" (danger). As in the outcome model, no response means unknown, so it is warning, not danger |
+| Lane attempts | Reuse the Status badge kinds: Sent, Failed, Unknown, Not sent |
+
+The demo console uses the danger button for Inject fault and for "Abort run" in the dialog. Start is the page's one primary button (Section 7, rule 3).
+
+#### 10.8.1 Live chart
+
+1. **Axes.** x is seconds from injection, -60 to +90, ticks every 15 s (every 30 s under 640px), titled "Seconds from fault (0 = fault reached the primary)". y is transfers per second, from 0 to the larger of 40 and the data's maximum rounded up to 10, ticks every 10. Axis lines and ticks use `border-input` (they carry meaning, 3:1). Grid lines use `border`. Tick labels are `label-sm fg-muted` with tabular numerals.
+2. **Series.** Each differs by line style or fill pattern as well as colour:
+
+   | Series | Mark | Token |
+   |---|---|---|
+   | This run, ok | Solid 2px line | `stroke-accent` |
+   | This run, failed | Solid bar per second, 1px gap | `fill-danger-fill` |
+   | Recorded run, ok | Dashed 2px line (6 4) | `stroke-fg-muted` |
+   | Recorded run, failed | Outlined bar with a 1px diagonal hatch | `stroke-fg-muted` |
+
+3. **Measured window.** A `bg-muted` band from 0 to +83.041 s, labelled "Measured window, 83 s" at the top. Drawn only once the injection is known.
+4. **Now.** A 1px `fg` vertical line labelled "Now" while a run is between `warming_up` and `reporting`.
+5. **Milestones.** A full-height 1px vertical line per milestone, solid `stroke-fg` for this run and dashed `stroke-fg-muted` for the recorded run, with a short label above in `label-sm` ("Promoted", "Acted", "Frozen"). Labels stack in up to three rows; past that a numbered dot stands in, matched to the milestone list on the page. Each marker has a `<title>`.
+6. **Legend.** HTML above the SVG, one entry per series, each with a swatch drawn in its own line style or pattern and a word.
+7. **Accessibility.** The SVG has `role="img"` and an `aria-label` that names both runs and the current phase. The sentence and the "Show the numbers" table on the page (SCREENS 4.10) carry the data.
+8. **Motion.** None. Each update replaces the paths.
+9. **Common mistakes for this component.** Plotting X2's `t_s` (seconds since load start) as seconds from injection. Using `var(--vl-...)` primitives or hex in SVG attributes instead of the utilities. Telling ok from failed by colour alone.
 
 ---
 
@@ -362,6 +399,8 @@ Mapping in the Tailwind entry stylesheet:
 7. **Using `border` for input edges.** It is decorative and fails 3:1.
 8. **Theme flash on load.** Caused by setting the theme inside React instead of the inline head script.
 9. **Nested dialogs.** The review step is a dialog, so anything after it happens on the page, not in a second dialog.
+10. **Treating a failed demo poll as idle.** On `/demo` a failed X1 keeps the last state and says contact was lost. Showing "No run" while a fault is on would invite a second Start.
+11. **Calling a live estimate a result.** Live figures on `/demo` are labelled "live estimate". Only the results pack's figures, each with its statistic and n, are results.
 
 ---
 
