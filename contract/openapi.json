@@ -149,6 +149,316 @@
         "title": "DbRole",
         "type": "string"
       },
+      "DemoReport": {
+        "properties": {
+          "arm": {
+            "enum": [
+              "reactive",
+              "proactive"
+            ],
+            "title": "Arm",
+            "type": "string"
+          },
+          "basis": {
+            "const": "live_estimate",
+            "title": "Basis",
+            "type": "string"
+          },
+          "failed_transfers": {
+            "title": "Failed Transfers",
+            "type": "integer"
+          },
+          "first_ack_after_promotion_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Ack After Promotion At"
+          },
+          "first_failed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Failed At"
+          },
+          "injected_at": {
+            "format": "date-time",
+            "title": "Injected At",
+            "type": "string"
+          },
+          "mttr_estimate_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mttr Estimate S"
+          },
+          "outcome": {
+            "enum": [
+              "failover",
+              "false_failover",
+              "no_failover"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "promoted_member": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted Member"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scenario": {
+            "enum": [
+              "slow-then-crash",
+              "slow-recovers"
+            ],
+            "title": "Scenario",
+            "type": "string"
+          },
+          "theta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theta"
+          },
+          "window_s": {
+            "title": "Window S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "run_id",
+          "arm",
+          "scenario",
+          "theta",
+          "outcome",
+          "injected_at",
+          "window_s",
+          "failed_transfers",
+          "first_failed_at",
+          "first_ack_after_promotion_at",
+          "mttr_estimate_s",
+          "promoted_member",
+          "basis"
+        ],
+        "title": "DemoReport",
+        "type": "object"
+      },
+      "DemoStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "arm": {
+            "enum": [
+              "reactive",
+              "proactive"
+            ],
+            "title": "Arm",
+            "type": "string"
+          },
+          "scenario": {
+            "enum": [
+              "slow-then-crash",
+              "slow-recovers"
+            ],
+            "title": "Scenario",
+            "type": "string"
+          }
+        },
+        "required": [
+          "arm",
+          "scenario"
+        ],
+        "title": "DemoStartRequest",
+        "type": "object"
+      },
+      "DemoStatus": {
+        "properties": {
+          "arm": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reactive",
+                  "proactive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arm"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "end_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "completed",
+                  "aborted",
+                  "gate_failed",
+                  "error"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Reason"
+          },
+          "fault_deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fault Deadline"
+          },
+          "fault_enabled": {
+            "title": "Fault Enabled",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "phase": {
+            "enum": [
+              "idle",
+              "preparing",
+              "warming_up",
+              "fault_armed",
+              "observing",
+              "reporting",
+              "resetting",
+              "blocked"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "phase_since": {
+            "format": "date-time",
+            "title": "Phase Since",
+            "type": "string"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "enum": [
+                  "slow-then-crash",
+                  "slow-recovers"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
+          },
+          "theta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theta"
+          }
+        },
+        "required": [
+          "run_id",
+          "phase",
+          "phase_since",
+          "arm",
+          "scenario",
+          "theta",
+          "fault_enabled",
+          "fault_deadline",
+          "milestones",
+          "end_reason",
+          "message",
+          "report",
+          "checked_at"
+        ],
+        "title": "DemoStatus",
+        "type": "object"
+      },
       "DirectionFilter": {
         "description": "Q3 `direction` query value. Omitted means all rows. `in` is received transfers plus top-ups; `out` is sent transfers (CC-025).",
         "enum": [
@@ -221,6 +531,202 @@
           "error"
         ],
         "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "Figure": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stat": {
+            "enum": [
+              "mean",
+              "median",
+              "single_run",
+              "count",
+              "rate"
+            ],
+            "title": "Stat",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label",
+          "value",
+          "unit",
+          "n",
+          "stat",
+          "source"
+        ],
+        "title": "Figure",
+        "type": "object"
+      },
+      "GhostMilestone": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "load_started",
+              "fault_ready",
+              "fault_pressed",
+              "fault_injected",
+              "act",
+              "primary_frozen",
+              "promotion",
+              "first_failed_write",
+              "first_ack_after_promotion",
+              "window_closed",
+              "load_stopped"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "t_inj_s": {
+            "title": "T Inj S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "t_inj_s"
+        ],
+        "title": "GhostMilestone",
+        "type": "object"
+      },
+      "GhostRun": {
+        "properties": {
+          "aligned_at": {
+            "const": "injection",
+            "title": "Aligned At",
+            "type": "string"
+          },
+          "arm": {
+            "enum": [
+              "reactive",
+              "proactive"
+            ],
+            "title": "Arm",
+            "type": "string"
+          },
+          "ghost_id": {
+            "title": "Ghost Id",
+            "type": "string"
+          },
+          "milestones": {
+            "items": {
+              "$ref": "#/components/schemas/GhostMilestone"
+            },
+            "title": "Milestones",
+            "type": "array"
+          },
+          "pack_figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "title": "Pack Figures",
+            "type": "array"
+          },
+          "params_id": {
+            "const": "eks-cal-1",
+            "title": "Params Id",
+            "type": "string"
+          },
+          "run_figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "title": "Run Figures",
+            "type": "array"
+          },
+          "scenario": {
+            "enum": [
+              "slow-then-crash",
+              "slow-recovers"
+            ],
+            "title": "Scenario",
+            "type": "string"
+          },
+          "seconds": {
+            "items": {
+              "$ref": "#/components/schemas/GhostSecond"
+            },
+            "title": "Seconds",
+            "type": "array"
+          },
+          "source_run_id": {
+            "title": "Source Run Id",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "theta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theta"
+          }
+        },
+        "required": [
+          "ghost_id",
+          "source_run_id",
+          "scenario",
+          "arm",
+          "theta",
+          "params_id",
+          "aligned_at",
+          "seconds",
+          "milestones",
+          "run_figures",
+          "pack_figures",
+          "source_sha256"
+        ],
+        "title": "GhostRun",
+        "type": "object"
+      },
+      "GhostSecond": {
+        "properties": {
+          "t_inj_s": {
+            "title": "T Inj S",
+            "type": "integer"
+          },
+          "transfers_failed": {
+            "title": "Transfers Failed",
+            "type": "integer"
+          },
+          "transfers_ok": {
+            "title": "Transfers Ok",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_inj_s",
+          "transfers_ok",
+          "transfers_failed"
+        ],
+        "title": "GhostSecond",
         "type": "object"
       },
       "HistoryDirection": {
@@ -335,6 +841,130 @@
         "title": "HistoryRow",
         "type": "object"
       },
+      "LiveFeed": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "mode": {
+            "const": "demo",
+            "title": "Mode",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/LiveSample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "seconds": {
+            "items": {
+              "$ref": "#/components/schemas/LiveSecond"
+            },
+            "title": "Seconds",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LiveSecond"
+          }
+        },
+        "required": [
+          "run_id",
+          "mode",
+          "seconds",
+          "samples",
+          "totals",
+          "checked_at"
+        ],
+        "title": "LiveFeed",
+        "type": "object"
+      },
+      "LiveSample": {
+        "properties": {
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "op": {
+            "enum": [
+              "transfer",
+              "balance_read"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "ack",
+              "rejected",
+              "server_error",
+              "timeout",
+              "conn_error"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "t_s": {
+            "title": "T S",
+            "type": "number"
+          }
+        },
+        "required": [
+          "t_s",
+          "op",
+          "outcome",
+          "latency_ms"
+        ],
+        "title": "LiveSample",
+        "type": "object"
+      },
+      "LiveSecond": {
+        "properties": {
+          "reads_failed": {
+            "title": "Reads Failed",
+            "type": "integer"
+          },
+          "reads_ok": {
+            "title": "Reads Ok",
+            "type": "integer"
+          },
+          "t_s": {
+            "title": "T S",
+            "type": "integer"
+          },
+          "transfers_failed": {
+            "title": "Transfers Failed",
+            "type": "integer"
+          },
+          "transfers_ok": {
+            "title": "Transfers Ok",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t_s",
+          "transfers_ok",
+          "transfers_failed",
+          "reads_ok",
+          "reads_failed"
+        ],
+        "title": "LiveSecond",
+        "type": "object"
+      },
       "LoadgenStatus": {
         "properties": {
           "checked_at": {
@@ -428,6 +1058,50 @@
           "unread_count"
         ],
         "title": "MarkReadResult",
+        "type": "object"
+      },
+      "Milestone": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "load_started",
+              "fault_ready",
+              "fault_pressed",
+              "fault_injected",
+              "act",
+              "primary_frozen",
+              "promotion",
+              "first_failed_write",
+              "first_ack_after_promotion",
+              "window_closed",
+              "load_stopped"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "t_inj_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T Inj S"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "t_inj_s"
+        ],
+        "title": "Milestone",
         "type": "object"
       },
       "MonthSummary": {
@@ -978,7 +1652,7 @@
   "info": {
     "description": "Public contract for the FYP wallet UI. Money is always a decimal string.",
     "title": "Wallet API",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1135,6 +1809,451 @@
         "summary": "Get Account",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/api/demo/auth": {
+      "get": {
+        "description": "Checks the demo key. 204 when it is right.",
+        "operationId": "demo_auth_api_demo_auth_get",
+        "parameters": [
+          {
+            "description": "Demo key. Compared in constant time.",
+            "in": "header",
+            "name": "X-Demo-Key",
+            "required": true,
+            "schema": {
+              "description": "Demo key. Compared in constant time.",
+              "title": "X-Demo-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BAD_KEY"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Auth",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/live": {
+      "get": {
+        "description": "Live feed from the API's cache. Seconds with t_s greater than after_s; without after_s, every second so far. 404 DEMO_NOT_RUNNING unless a demo run is between warming_up and reporting.",
+        "operationId": "demo_live_api_demo_live_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "after_s",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After S"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveFeed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_NOT_RUNNING"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Live",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/runs": {
+      "post": {
+        "description": "Starts a demo run. One at a time; the arm is fixed here.",
+        "operationId": "demo_start_api_demo_runs_post",
+        "parameters": [
+          {
+            "description": "Demo key. Compared in constant time.",
+            "in": "header",
+            "name": "X-Demo-Key",
+            "required": true,
+            "schema": {
+              "description": "Demo key. Compared in constant time.",
+              "title": "X-Demo-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BAD_KEY"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BUSY"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BLOCKED"
+          }
+        },
+        "summary": "Demo Start",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/runs/current/abort": {
+      "post": {
+        "description": "Aborts the run. 409 DEMO_NOT_RUNNING when idle, blocked or already resetting.",
+        "operationId": "demo_abort_api_demo_runs_current_abort_post",
+        "parameters": [
+          {
+            "description": "Demo key. Compared in constant time.",
+            "in": "header",
+            "name": "X-Demo-Key",
+            "required": true,
+            "schema": {
+              "description": "Demo key. Compared in constant time.",
+              "title": "X-Demo-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BAD_KEY"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_NOT_RUNNING"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Abort",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/runs/current/fault": {
+      "post": {
+        "description": "Injects the fault. Works once, only in fault_armed.",
+        "operationId": "demo_fault_api_demo_runs_current_fault_post",
+        "parameters": [
+          {
+            "description": "Demo key. Compared in constant time.",
+            "in": "header",
+            "name": "X-Demo-Key",
+            "required": true,
+            "schema": {
+              "description": "Demo key. Compared in constant time.",
+              "title": "X-Demo-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BAD_KEY"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_WRONG_PHASE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Fault",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/status": {
+      "get": {
+        "description": "Phase, milestones and the last report. No key. Polled every second by /demo.",
+        "operationId": "demo_status_api_demo_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Status",
+        "tags": [
+          "demo"
         ]
       }
     },
@@ -2243,6 +3362,59 @@
         "summary": "Create Transfer",
         "tags": [
           "transactions"
+        ]
+      }
+    },
+    "/ghosts/{ghost_id}.json": {
+      "get": {
+        "description": "A recorded evaluation run, aligned at injection. Served as a static file.",
+        "operationId": "ghost_run_ghosts__ghost_id__json_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ghost_id",
+            "required": true,
+            "schema": {
+              "title": "Ghost Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GhostRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Ghost Run",
+        "tags": [
+          "demo"
         ]
       }
     }

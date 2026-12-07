@@ -44,6 +44,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/auth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Auth
+         * @description Checks the demo key. 204 when it is right.
+         */
+        get: operations["demo_auth_api_demo_auth_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Live
+         * @description Live feed from the API's cache. Seconds with t_s greater than after_s; without after_s, every second so far. 404 DEMO_NOT_RUNNING unless a demo run is between warming_up and reporting.
+         */
+        get: operations["demo_live_api_demo_live_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Start
+         * @description Starts a demo run. One at a time; the arm is fixed here.
+         */
+        post: operations["demo_start_api_demo_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/runs/current/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Abort
+         * @description Aborts the run. 409 DEMO_NOT_RUNNING when idle, blocked or already resetting.
+         */
+        post: operations["demo_abort_api_demo_runs_current_abort_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/runs/current/fault": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Fault
+         * @description Injects the fault. Works once, only in fault_armed.
+         */
+        post: operations["demo_fault_api_demo_runs_current_fault_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Status
+         * @description Phase, milestones and the last report. No key. Polled every second by /demo.
+         */
+        get: operations["demo_status_api_demo_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/loadgen/status": {
         parameters: {
             query?: never;
@@ -324,6 +444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ghosts/{ghost_id}.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ghost Run
+         * @description A recorded evaluation run, aligned at injection. Served as a static file.
+         */
+        get: operations["ghost_run_ghosts__ghost_id__json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -414,6 +554,100 @@ export interface components {
          * @enum {string}
          */
         DbRole: "primary" | "replica" | "unknown";
+        /** DemoReport */
+        DemoReport: {
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "reactive" | "proactive";
+            /**
+             * Basis
+             * @constant
+             */
+            basis: "live_estimate";
+            /** Failed Transfers */
+            failed_transfers: number;
+            /** First Ack After Promotion At */
+            first_ack_after_promotion_at: string | null;
+            /** First Failed At */
+            first_failed_at: string | null;
+            /**
+             * Injected At
+             * Format: date-time
+             */
+            injected_at: string;
+            /** Mttr Estimate S */
+            mttr_estimate_s: number | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "failover" | "false_failover" | "no_failover";
+            /** Promoted Member */
+            promoted_member: string | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "slow-then-crash" | "slow-recovers";
+            /** Theta */
+            theta: number | null;
+            /** Window S */
+            window_s: number;
+        };
+        /** DemoStartRequest */
+        DemoStartRequest: {
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "reactive" | "proactive";
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "slow-then-crash" | "slow-recovers";
+        };
+        /** DemoStatus */
+        DemoStatus: {
+            /** Arm */
+            arm: ("reactive" | "proactive") | null;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** End Reason */
+            end_reason: ("completed" | "aborted" | "gate_failed" | "error") | null;
+            /** Fault Deadline */
+            fault_deadline: string | null;
+            /** Fault Enabled */
+            fault_enabled: boolean;
+            /** Message */
+            message: string | null;
+            /** Milestones */
+            milestones: components["schemas"]["Milestone"][];
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "idle" | "preparing" | "warming_up" | "fault_armed" | "observing" | "reporting" | "resetting" | "blocked";
+            /**
+             * Phase Since
+             * Format: date-time
+             */
+            phase_since: string;
+            report: components["schemas"]["DemoReport"] | null;
+            /** Run Id */
+            run_id: string | null;
+            /** Scenario */
+            scenario: ("slow-then-crash" | "slow-recovers") | null;
+            /** Theta */
+            theta: number | null;
+        };
         /**
          * DirectionFilter
          * @description Q3 `direction` query value. Omitted means all rows. `in` is received transfers plus top-ups; `out` is sent transfers (CC-025).
@@ -449,6 +683,82 @@ export interface components {
         /** ErrorEnvelope */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /** Figure */
+        Figure: {
+            /** Label */
+            label: string;
+            /** N */
+            n: number;
+            /** Source */
+            source: string;
+            /**
+             * Stat
+             * @enum {string}
+             */
+            stat: "mean" | "median" | "single_run" | "count" | "rate";
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** GhostMilestone */
+        GhostMilestone: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped";
+            /** T Inj S */
+            t_inj_s: number;
+        };
+        /** GhostRun */
+        GhostRun: {
+            /**
+             * Aligned At
+             * @constant
+             */
+            aligned_at: "injection";
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "reactive" | "proactive";
+            /** Ghost Id */
+            ghost_id: string;
+            /** Milestones */
+            milestones: components["schemas"]["GhostMilestone"][];
+            /** Pack Figures */
+            pack_figures: components["schemas"]["Figure"][];
+            /**
+             * Params Id
+             * @constant
+             */
+            params_id: "eks-cal-1";
+            /** Run Figures */
+            run_figures: components["schemas"]["Figure"][];
+            /**
+             * Scenario
+             * @enum {string}
+             */
+            scenario: "slow-then-crash" | "slow-recovers";
+            /** Seconds */
+            seconds: components["schemas"]["GhostSecond"][];
+            /** Source Run Id */
+            source_run_id: string;
+            /** Source Sha256 */
+            source_sha256: string;
+            /** Theta */
+            theta: number | null;
+        };
+        /** GhostSecond */
+        GhostSecond: {
+            /** T Inj S */
+            t_inj_s: number;
+            /** Transfers Failed */
+            transfers_failed: number;
+            /** Transfers Ok */
+            transfers_ok: number;
         };
         /**
          * HistoryDirection
@@ -502,6 +812,56 @@ export interface components {
             /** Reference */
             reference: string | null;
         };
+        /** LiveFeed */
+        LiveFeed: {
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "demo";
+            /** Run Id */
+            run_id: string;
+            /** Samples */
+            samples: components["schemas"]["LiveSample"][];
+            /** Seconds */
+            seconds: components["schemas"]["LiveSecond"][];
+            totals: components["schemas"]["LiveSecond"];
+        };
+        /** LiveSample */
+        LiveSample: {
+            /** Latency Ms */
+            latency_ms: number | null;
+            /**
+             * Op
+             * @enum {string}
+             */
+            op: "transfer" | "balance_read";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "ack" | "rejected" | "server_error" | "timeout" | "conn_error";
+            /** T S */
+            t_s: number;
+        };
+        /** LiveSecond */
+        LiveSecond: {
+            /** Reads Failed */
+            reads_failed: number;
+            /** Reads Ok */
+            reads_ok: number;
+            /** T S */
+            t_s: number;
+            /** Transfers Failed */
+            transfers_failed: number;
+            /** Transfers Ok */
+            transfers_ok: number;
+        };
         /** LoadgenStatus */
         LoadgenStatus: {
             /**
@@ -541,6 +901,21 @@ export interface components {
             account_id: string;
             /** Unread Count */
             unread_count: number;
+        };
+        /** Milestone */
+        Milestone: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped";
+            /** T Inj S */
+            t_inj_s: number | null;
         };
         /**
          * MonthSummary
@@ -988,6 +1363,358 @@ export interface operations {
             };
             /** @description Error envelope. Codes: DB_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_auth_api_demo_auth_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Demo key. Compared in constant time. */
+                "X-Demo-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error envelope. Codes: DEMO_BAD_KEY */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_live_api_demo_live_get: {
+        parameters: {
+            query?: {
+                after_s?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveFeed"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_NOT_RUNNING */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_start_api_demo_runs_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Demo key. Compared in constant time. */
+                "X-Demo-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoStartRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BAD_KEY */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BUSY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BLOCKED */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_abort_api_demo_runs_current_abort_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Demo key. Compared in constant time. */
+                "X-Demo-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BAD_KEY */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_NOT_RUNNING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_fault_api_demo_runs_current_fault_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Demo key. Compared in constant time. */
+                "X-Demo-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BAD_KEY */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_WRONG_PHASE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_status_api_demo_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1782,6 +2509,46 @@ export interface operations {
             };
             /** @description Error envelope. Codes: DB_UNAVAILABLE, UPSTREAM_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    ghost_run_ghosts__ghost_id__json_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ghost_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GhostRun"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

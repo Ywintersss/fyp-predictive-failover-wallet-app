@@ -28,6 +28,34 @@ EXPECTED_OPERATIONS = {
     ("post", "/api/notifications/read"),
     ("get", "/api/loadgen/status"),
     ("get", "/api/status/{service}"),
+    ("get", "/api/demo/status"),
+    ("get", "/api/demo/live"),
+    ("get", "/api/demo/auth"),
+    ("post", "/api/demo/runs"),
+    ("post", "/api/demo/runs/current/fault"),
+    ("post", "/api/demo/runs/current/abort"),
+    ("get", "/ghosts/{ghost_id}.json"),
+}
+
+KEYED_DEMO_ROUTES = {
+    ("get", "/api/demo/auth"),
+    ("post", "/api/demo/runs"),
+    ("post", "/api/demo/runs/current/fault"),
+    ("post", "/api/demo/runs/current/abort"),
+}
+
+# Non-money floats in the demo models (CC-131). Money is guarded by the patterned-string test below.
+NUMBER_FIELDS_ALLOWED = {
+    ("LiveSample", "t_s"),
+    ("LiveSample", "latency_ms"),
+    ("Milestone", "t_inj_s"),
+    ("DemoReport", "theta"),
+    ("DemoReport", "window_s"),
+    ("DemoReport", "mttr_estimate_s"),
+    ("DemoStatus", "theta"),
+    ("Figure", "value"),
+    ("GhostMilestone", "t_inj_s"),
+    ("GhostRun", "theta"),
 }
 
 client = TestClient(app)
@@ -57,13 +85,21 @@ def test_internal_health_and_metrics_are_excluded(openapi_spec: dict[str, Any]) 
     assert not any(p.startswith("/internal") or p in {"/healthz", "/metrics"} for p in paths)
 
 
-def test_no_number_type_anywhere(openapi_spec: dict[str, Any]) -> None:
-    offenders = [
-        node
-        for node in _walk(openapi_spec)
-        if node.get("type") == "number" or (isinstance(node.get("type"), list) and "number" in node["type"])
-    ]
-    assert offenders == []
+def _is_number(node: dict[str, Any]) -> bool:
+    return node.get("type") == "number" or (isinstance(node.get("type"), list) and "number" in node["type"])
+
+
+def test_no_number_type_outside_the_allowed_fields(openapi_spec: dict[str, Any]) -> None:
+    # Was test_no_number_type_anywhere. Numbers are allowed only on the listed demo fields,
+    # so a money field typed as a number still fails here (CC-131).
+    numeric_props = {
+        (schema_name, prop_name)
+        for schema_name, schema in openapi_spec["components"]["schemas"].items()
+        for prop_name, prop in schema.get("properties", {}).items()
+        if any(_is_number(node) for node in _walk(prop))
+    }
+    assert numeric_props == NUMBER_FIELDS_ALLOWED
+    assert not [node for node in _walk(openapi_spec["paths"]) if _is_number(node)]
 
 
 def test_money_fields_are_patterned_strings(openapi_spec: dict[str, Any]) -> None:
@@ -176,3 +212,124 @@ def test_idempotent_routes_define_same_payload(openapi_spec: dict[str, Any], pat
 
 def test_no_nonstandard_uuid4_format(openapi_spec: dict[str, Any]) -> None:
     assert not [node for node in _walk(openapi_spec) if node.get("format") == "uuid4"]
+
+
+# --- demo console stub routes (plan v1.1 Section 4.5) -------------------------
+
+SCHEMA_REF = "#/components/schemas/"
+
+
+def _error_codes(op: dict[str, Any], status: str) -> str:
+    return op["responses"][status]["description"]
+
+
+def test_api_version_is_0_2_0(openapi_spec: dict[str, Any]) -> None:
+    assert openapi_spec["info"]["version"] == "0.2.0"
+
+
+def test_keyed_demo_routes_require_the_key_header(openapi_spec: dict[str, Any]) -> None:
+    for method, path in EXPECTED_OPERATIONS:
+        op = openapi_spec["paths"][path][method]
+        headers = [p for p in op.get("parameters", []) if p["in"] == "header" and p["name"] == "X-Demo-Key"]
+        if (method, path) in KEYED_DEMO_ROUTES:
+            assert len(headers) == 1 and headers[0]["required"] is True, path
+        else:
+            assert headers == [], path
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status", "codes"),
+    [
+        ("get", "/api/demo/live", "404", ["DEMO_NOT_RUNNING"]),
+        ("get", "/api/demo/auth", "401", ["DEMO_BAD_KEY"]),
+        ("get", "/api/demo/auth", "429", ["DEMO_RATE_LIMITED"]),
+        ("post", "/api/demo/runs", "401", ["DEMO_BAD_KEY"]),
+        ("post", "/api/demo/runs", "409", ["DEMO_BUSY"]),
+        ("post", "/api/demo/runs", "429", ["DEMO_RATE_LIMITED"]),
+        ("post", "/api/demo/runs", "503", ["DEMO_BLOCKED"]),
+        ("post", "/api/demo/runs/current/fault", "409", ["DEMO_WRONG_PHASE"]),
+        ("post", "/api/demo/runs/current/abort", "409", ["DEMO_NOT_RUNNING"]),
+    ],
+)
+def test_demo_routes_document_their_codes(
+    openapi_spec: dict[str, Any], method: str, path: str, status: str, codes: list[str]
+) -> None:
+    description = _error_codes(openapi_spec["paths"][path][method], status)
+    assert all(code in description for code in codes), (path, status, description)
+
+
+def test_demo_status_documents_only_500(openapi_spec: dict[str, Any]) -> None:
+    op = openapi_spec["paths"]["/api/demo/status"]["get"]
+    assert {s for s in op["responses"] if not s.startswith("2")} == {"500"}
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status", "model"),
+    [
+        ("get", "/api/demo/status", "200", "DemoStatus"),
+        ("get", "/api/demo/live", "200", "LiveFeed"),
+        ("post", "/api/demo/runs", "202", "DemoStatus"),
+        ("post", "/api/demo/runs/current/fault", "202", "DemoStatus"),
+        ("post", "/api/demo/runs/current/abort", "202", "DemoStatus"),
+        ("get", "/ghosts/{ghost_id}.json", "200", "GhostRun"),
+    ],
+)
+def test_demo_success_bodies(openapi_spec: dict[str, Any], method: str, path: str, status: str, model: str) -> None:
+    content = openapi_spec["paths"][path][method]["responses"][status]["content"]
+    assert content["application/json"]["schema"] == {"$ref": SCHEMA_REF + model}
+
+
+def test_demo_auth_is_204_without_body(openapi_spec: dict[str, Any]) -> None:
+    ok = openapi_spec["paths"]["/api/demo/auth"]["get"]["responses"]["204"]
+    assert "content" not in ok
+
+
+def test_demo_start_body_is_the_start_request(openapi_spec: dict[str, Any]) -> None:
+    body = openapi_spec["paths"]["/api/demo/runs"]["post"]["requestBody"]
+    assert body["required"] is True
+    assert body["content"]["application/json"]["schema"] == {"$ref": SCHEMA_REF + "DemoStartRequest"}
+    assert openapi_spec["components"]["schemas"]["DemoStartRequest"]["additionalProperties"] is False
+
+
+def test_demo_live_after_s_is_an_optional_integer(openapi_spec: dict[str, Any]) -> None:
+    params = openapi_spec["paths"]["/api/demo/live"]["get"]["parameters"]
+    (after_s,) = [p for p in params if p["name"] == "after_s"]
+    assert after_s["in"] == "query"
+    assert after_s.get("required", False) is False
+    assert {"type": "integer"} in after_s["schema"]["anyOf"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("get", "/api/demo/status"),
+        ("get", "/api/demo/live"),
+        ("get", "/api/demo/auth"),
+        ("post", "/api/demo/runs/current/fault"),
+        ("post", "/api/demo/runs/current/abort"),
+        ("get", "/ghosts/slow-then-crash-reactive.json"),
+    ],
+)
+def test_demo_stubs_return_501(method: str, path: str) -> None:
+    response = client.request(method.upper(), path, headers={"X-Demo-Key": "k"})
+    assert response.status_code == 501
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+def test_demo_start_stub_returns_501_for_a_valid_body() -> None:
+    response = client.post("/api/demo/runs", json={"arm": "proactive", "scenario": "slow-then-crash"},
+                           headers={"X-Demo-Key": "k"})
+    assert response.status_code == 501
+
+
+def test_demo_start_refuses_extra_fields_with_the_envelope() -> None:
+    response = client.post("/api/demo/runs", json={"arm": "proactive", "scenario": "slow-then-crash", "x": 1},
+                           headers={"X-Demo-Key": "k"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_keyed_route_without_key_is_a_validation_error() -> None:
+    response = client.get("/api/demo/auth")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

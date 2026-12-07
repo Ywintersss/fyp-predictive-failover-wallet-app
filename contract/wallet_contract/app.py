@@ -8,13 +8,16 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, FastAPI, Query, Request
+from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 
 from wallet_contract.errors import ErrorCode, make_error
 from wallet_contract.idempotency import ACCOUNT_ID_NOTE, IDEMPOTENCY_RULE
 from wallet_contract.models.accounts import Account, AccountCreate
+from wallet_contract.models.demo import DemoStartRequest, DemoStatus
+from wallet_contract.models.ghost import GhostRun
+from wallet_contract.models.live import LiveFeed
 from wallet_contract.models.loadgen import LoadgenStatus
 from wallet_contract.models.notifications import MarkReadRequest, MarkReadResult, NotificationPage
 from wallet_contract.models.query import (
@@ -35,7 +38,7 @@ app = FastAPI(
     title="Wallet API",
     # The HTTP API's version. Independent of the package version in pyproject.toml;
     # it changes only when a route changes. Changing it changes openapi.json.
-    version="0.1.0",
+    version="0.2.0",
     description="Public contract for the FYP wallet UI. Money is always a decimal string.",
 )
 
@@ -314,5 +317,101 @@ async def service_status(service: ServiceName) -> JSONResponse:
     return not_implemented()
 
 
-for router in (accounts, transactions, query, notifications, system):
+# ---- Experiment Control API (demo console, plan v1.1 Sections 4.5 and 5.2) ----------
+# Served by demo-control, not the wallet services. Errors use the shared envelope with the
+# DEMO_* codes (ruling of 7 Dec 2026). A missing or malformed X-Demo-Key is a 422.
+demo_router = APIRouter(prefix="/api/demo", tags=["demo"])
+
+# Critical: the key travels only in this header, never in a URL (plan 5.2 rule 1).
+DemoKey = Annotated[str, Header(alias="X-Demo-Key", description="Demo key. Compared in constant time.")]
+
+_KEYED_ERRORS: dict[int, list[ErrorCode]] = {
+    401: [E.DEMO_BAD_KEY],
+    422: [E.VALIDATION_ERROR],
+    429: [E.DEMO_RATE_LIMITED],
+}
+
+
+@demo_router.get(
+    "/status",
+    response_model=DemoStatus,
+    description="Phase, milestones and the last report. No key. Polled every second by /demo.",
+    responses=error_responses({}),
+)
+async def demo_status() -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.get(
+    "/live",
+    response_model=LiveFeed,
+    description=(
+        "Live feed from the API's cache. Seconds with t_s greater than after_s; without after_s, every "
+        "second so far. 404 DEMO_NOT_RUNNING unless a demo run is between warming_up and reporting."
+    ),
+    responses=error_responses({404: [E.DEMO_NOT_RUNNING], 422: [E.VALIDATION_ERROR]}),
+)
+async def demo_live(after_s: Annotated[int | None, Query()] = None) -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.get(
+    "/auth",
+    status_code=204,
+    response_class=Response,
+    description="Checks the demo key. 204 when it is right.",
+    responses=error_responses(_KEYED_ERRORS),
+)
+async def demo_auth(x_demo_key: DemoKey) -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.post(
+    "/runs",
+    status_code=202,
+    response_model=DemoStatus,
+    description="Starts a demo run. One at a time; the arm is fixed here.",
+    responses=error_responses({**_KEYED_ERRORS, 409: [E.DEMO_BUSY], 503: [E.DEMO_BLOCKED]}),
+)
+async def demo_start(body: DemoStartRequest, x_demo_key: DemoKey) -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.post(
+    "/runs/current/fault",
+    status_code=202,
+    response_model=DemoStatus,
+    description="Injects the fault. Works once, only in fault_armed.",
+    responses=error_responses({**_KEYED_ERRORS, 409: [E.DEMO_WRONG_PHASE]}),
+)
+async def demo_fault(x_demo_key: DemoKey) -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.post(
+    "/runs/current/abort",
+    status_code=202,
+    response_model=DemoStatus,
+    description="Aborts the run. 409 DEMO_NOT_RUNNING when idle, blocked or already resetting.",
+    responses=error_responses({**_KEYED_ERRORS, 409: [E.DEMO_NOT_RUNNING]}),
+)
+async def demo_abort(x_demo_key: DemoKey) -> JSONResponse:
+    return not_implemented()
+
+
+# Recorded runs: static files in frontend/public/ghosts/, outside /api (plan 4.5 item 1).
+ghosts_router = APIRouter(tags=["demo"])
+
+
+@ghosts_router.get(
+    "/ghosts/{ghost_id}.json",
+    response_model=GhostRun,
+    description="A recorded evaluation run, aligned at injection. Served as a static file.",
+    responses=error_responses({422: [E.VALIDATION_ERROR]}),
+)
+async def ghost_run(ghost_id: str) -> JSONResponse:
+    return not_implemented()
+
+
+for router in (accounts, transactions, query, notifications, system, demo_router, ghosts_router):
     app.include_router(router)
