@@ -100,7 +100,7 @@ describe("the countdown (SCREENS 4.10 item 2)", () => {
 });
 
 describe("milestones", () => {
-  test("sorted by at, not by arrival, with the second promotion replacing the first", () => {
+  test("all of them, sorted by at, not by arrival; a second promotion is listed too", () => {
     const ordered = orderMilestones([
       milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", -60),
       milestoneFixture("fault_injected", "2026-12-08T10:01:00.000Z", 0),
@@ -113,7 +113,14 @@ describe("milestones", () => {
       ["fault_injected", 0],
       ["act", 5],
       ["promotion", 19.5],
+      ["promotion", 20],
     ]);
+  });
+
+  test("equal times keep X1's order", () => {
+    const at = "2026-12-08T10:01:00.000Z";
+    const ordered = orderMilestones([milestoneFixture("fault_injected", at, 0), milestoneFixture("act", at, 0), milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", -60)]);
+    expect(ordered.map((m) => m.kind)).toEqual(["load_started", "fault_injected", "act"]);
   });
 
   test("every kind has its long label", () => {

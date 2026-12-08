@@ -84,6 +84,36 @@ describe("the milestone list", () => {
     expect((rows[0] as HTMLElement).querySelector("time")).toHaveAttribute("datetime", "2026-12-08T10:00:00.000Z");
   });
 
+  test("numbered 1, 2, 3 by position in X1's milestones sorted by at, as the chart's dots are", () => {
+    const first = [
+      milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", -60),
+      milestoneFixture("fault_injected", "2026-12-08T10:01:00.000Z", 0),
+      milestoneFixture("promotion", "2026-12-08T10:01:20.000Z", 20),
+      milestoneFixture("first_ack_after_promotion", "2026-12-08T10:01:22.000Z", 22),
+    ];
+    const numbered = () =>
+      within(screen.getByRole("list", { name: "Milestones" }))
+        .getAllByRole("listitem")
+        .map((row) => [within(row).getByTestId("milestone-number").textContent, row.textContent]);
+    const view = renderCard({ status: demoStatusFixture({ phase: "observing", milestones: first }) });
+    expect(numbered()).toEqual([
+      ["1", expect.stringContaining("Load started")],
+      ["2", expect.stringContaining("Fault reached the primary")],
+      ["3", expect.stringContaining("New primary promoted")],
+      ["4", expect.stringContaining("First transfer after promotion")],
+    ]);
+    // A second promotion arrives last but happened earlier: it takes 3 and the rest move down.
+    const second = [...first, milestoneFixture("promotion", "2026-12-08T10:01:19.500Z", 19.5)];
+    view.rerender(<PhaseCard status={demoStatusFixture({ phase: "observing", milestones: second })} connection="ok" nowMs={Date.now()} />);
+    expect(numbered()).toEqual([
+      ["1", expect.stringContaining("Load started")],
+      ["2", expect.stringContaining("Fault reached the primary")],
+      ["3", expect.stringContaining("+19.5 s")],
+      ["4", expect.stringContaining("+20.0 s")],
+      ["5", expect.stringContaining("First transfer after promotion")],
+    ]);
+  });
+
   test("before the injection the seconds are blank", () => {
     renderCard({ status: demoStatusFixture({ phase: "warming_up", milestones: [milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", null)] }) });
     const row = within(screen.getByRole("list", { name: "Milestones" })).getByRole("listitem");

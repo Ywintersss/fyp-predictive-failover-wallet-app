@@ -48,9 +48,13 @@ const MilestoneList = ({ milestones }: { milestones: readonly Milestone[] }) => 
       <h3 id={headingId} className="text-label-md text-fg">
         Milestones
       </h3>
-      <ul aria-labelledby={headingId} className="flex flex-col divide-y divide-border">
-        {ordered.map((milestone) => (
-          <li key={milestone.kind} className="grid grid-cols-[1fr_auto_5rem] items-baseline gap-sm py-xs text-body-sm">
+      {/* Numbered by position, so each row matches its numbered dot on the live chart. */}
+      <ol aria-labelledby={headingId} className="flex flex-col divide-y divide-border">
+        {ordered.map((milestone, index) => (
+          <li key={`${milestone.kind}-${milestone.at}-${index}`} className="grid grid-cols-[1.5rem_1fr_auto_5rem] items-baseline gap-sm py-xs text-body-sm">
+            <span data-testid="milestone-number" className="text-fg-muted tabular-nums">
+              {index + 1}
+            </span>
             <span className="text-fg">{MILESTONE_LABEL[milestone.kind]}</span>
             <span className="text-fg-muted">
               <MilestoneTime iso={milestone.at} />
@@ -58,7 +62,7 @@ const MilestoneList = ({ milestones }: { milestones: readonly Milestone[] }) => 
             <span className="text-right text-fg tabular-nums">{formatTInj(milestone.t_inj_s)}</span>
           </li>
         ))}
-      </ul>
+      </ol>
     </div>
   );
 };

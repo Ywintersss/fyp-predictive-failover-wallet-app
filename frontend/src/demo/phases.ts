@@ -35,14 +35,11 @@ export const MILESTONE_LABEL: Record<MilestoneKind, string> = {
 };
 
 /**
- * One entry per kind, the later one winning (a kind can be sent twice, plan 5.3), sorted by
- * `at`, not by arrival: late milestones read through exec slot in by their own time.
+ * Every milestone X1 holds, a kind sent twice included, sorted by `at`, not by arrival: late
+ * milestones read through exec slot in by their own time. Equal times keep X1's order (the sort
+ * is stable). Position here is the number the chart's dots show (DESIGN 10.8.1 item 5).
  */
-export const orderMilestones = (milestones: readonly Milestone[]): Milestone[] => {
-  const byKind = new Map<MilestoneKind, Milestone>();
-  for (const milestone of milestones) byKind.set(milestone.kind, milestone);
-  return [...byKind.values()].sort((a, b) => compareInstants(a.at, b.at));
-};
+export const orderMilestones = (milestones: readonly Milestone[]): Milestone[] => [...milestones].sort((a, b) => compareInstants(a.at, b.at));
 
 /** Seconds from injection: "+12.4 s", "-3.0 s", or blank while it is not known. */
 export const formatTInj = (seconds: number | null): string => {
