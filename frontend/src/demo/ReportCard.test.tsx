@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, test } from "vitest";
 import { ToastProvider } from "../components/feedback/Toast";
-import { formatFigure, liveCells, recordedValue, secondsBetween, unmatchedFigures } from "./report";
+import { loadGhost } from "../components/demo/testGhosts";
+import { FIGURE_ROW, formatFigure, liveCells, packValue, recordedValue, secondsBetween, unmatchedFigures } from "./report";
 import { ReportCard } from "./ReportCard";
 import { reportFixture } from "./testFixtures";
 import type { GhostRun } from "./types";
@@ -72,7 +73,7 @@ describe("evaluation cells", () => {
     expect(recordedValue(ghost({ milestones: [] }), "first_ack")).toBeNull();
   });
 
-  test("with no label table yet, every pack figure lands in the Results pack list, none dropped", () => {
+  test("a label the table does not know lands in the Results pack list, never dropped", () => {
     expect(unmatchedFigures([ghost(), null])).toEqual([{ arm: "reactive", figure: ghost().pack_figures[0] }]);
   });
 });
@@ -121,3 +122,52 @@ describe("the card", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the label-to-row table against C1's four ghost files", () => {
+  const crashReactive = loadGhost("slow-then-crash-reactive");
+  const crashProactive = loadGhost("slow-then-crash-proactive");
+  const recoversReactive = loadGhost("slow-recovers-reactive");
+  const recoversProactive = loadGhost("slow-recovers-proactive");
+  const all = [crashReactive, crashProactive, recoversReactive, recoversProactive];
+
+  test("every label in the table exists in a ghost file, so no entry is stale", () => {
+    const labels = new Set(all.flatMap((g) => [...g.pack_figures, ...g.run_figures].map((figure) => figure.label)));
+    expect(Object.keys(FIGURE_ROW).filter((label) => !labels.has(label))).toEqual([]);
+  });
+
+  test("slow then crash: MTTR means fill Time to recovery; each run's own MTTR and window count sit under them", () => {
+    expect(packValue(crashReactive, "time_to_recovery")).toBe("19.460 s, mean, n 5");
+    expect(recordedValue(crashReactive, "time_to_recovery")).toBe("Recorded run 038d: 19.277 s");
+    expect(packValue(crashProactive, "time_to_recovery")).toBe("2.760 s, mean, n 3");
+    expect(recordedValue(crashProactive, "time_to_recovery")).toBe("Recorded run a87c: 3.085 s");
+    expect(recordedValue(crashReactive, "failed_transfers")).toBe("Recorded run 038d: 781 transfers");
+    expect(recordedValue(crashProactive, "failed_transfers")).toBe("Recorded run a87c: 124 transfers");
+  });
+
+  test("single-run failed-transfer figures from several runs stay in the Results pack list", () => {
+    expect(packValue(crashReactive, "failed_transfers")).toBeNull();
+    expect(packValue(crashProactive, "failed_transfers")).toBeNull();
+    expect(unmatchedFigures([crashProactive, crashReactive]).map(({ arm, figure }) => `${arm}: ${figure.label}`)).toEqual([
+      "proactive: Failed transfers, value 1 of 3",
+      "proactive: Failed transfers, value 2 of 3",
+      "proactive: Failed transfers, value 3 of 3",
+      "proactive: Crossed 0.25: 5 of 5 slow-then-crash references",
+      "proactive: TP rate at 0.25, 5 of 10 failing references (5 slow-then-crash, 5 crash)",
+      "reactive: Failed transfers, lowest of 5 runs",
+      "reactive: Failed transfers, highest of 5 runs",
+    ]);
+  });
+
+  test("slow, then recovers: the one pack figure per arm fills Failed transfers", () => {
+    expect(packValue(recoversReactive, "failed_transfers")).toBe("0 transfers, count, n 5");
+    expect(recordedValue(recoversReactive, "failed_transfers")).toBe("Recorded run ee8a: 0 transfers");
+    expect(packValue(recoversProactive, "failed_transfers")).toBe("107 transfers, single run, n 1");
+    expect(recordedValue(recoversProactive, "time_to_recovery")).toBe("Recorded run 90b8: 3.047 s");
+    expect(unmatchedFigures([recoversProactive]).map(({ figure }) => figure.label)).toEqual([
+      "Disruption, run 90b8",
+      "Crossed 0.25: 5 of 5 slow-recovers references",
+      "FP rate at 0.25, 10 of 10 surviving references (5 slow-recovers, 5 blip)",
+    ]);
+  });
+});
+

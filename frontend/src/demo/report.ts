@@ -13,11 +13,28 @@ export const REPORT_ROWS: ReadonlyArray<{ key: ReportRowKey; label: string }> = 
 ];
 
 /**
- * C1's figure labels mapped to report rows, matched by the label as C1 wrote it.
- * Critical: empty until the ghost files are on this branch (ruling C), so every pack figure
- * goes to the "Results pack" list under the table and none is dropped. Filled after B3 merges.
+ * C1's figure labels in the four files under public/ghosts/, mapped to report rows, matched by
+ * the label exactly as C1 wrote it (ruling C). Critical: a label not listed here is never
+ * dropped; its pack figure goes to the "Results pack" list under the table. A figure is mapped
+ * only when it alone stands for the row: the single-run failed-transfer figures of several runs
+ * ("lowest of 5", "value 1 of 3") stay in the list. Relabelled files need this table updated;
+ * a test fails if a label here is missing from every file.
  */
-export const FIGURE_ROW: Readonly<Record<string, ReportRowKey>> = {};
+export const FIGURE_ROW: Readonly<Record<string, ReportRowKey>> = {
+  // Results-pack figures (pack_figures).
+  "MTTR, mean of 5 runs (19.228 to 20.234 s)": "time_to_recovery",
+  "MTTR, mean of 3 runs (2.102 to 3.094 s)": "time_to_recovery",
+  "Failed transfers in each of 5 runs": "failed_transfers",
+  "Failed transfers, run 90b8": "failed_transfers",
+  // The recorded run's own values (run_figures).
+  "MTTR, run 038d": "time_to_recovery",
+  "MTTR, run a87c": "time_to_recovery",
+  "MTTR, run 90b8": "time_to_recovery",
+  "Failed transfers in the 83.041 s window, run 038d": "failed_transfers",
+  "Failed transfers in the 83.041 s window, run a87c": "failed_transfers",
+  "Failed transfers in the 83.041 s window, run ee8a": "failed_transfers",
+  "Failed transfers in the 83.041 s window, run 90b8": "failed_transfers",
+};
 
 export const SCENARIO_LABEL: Record<DemoScenario, string> = { "slow-then-crash": "Slow then crash", "slow-recovers": "Slow, then recovers" };
 export const ARM_LABEL: Record<DemoArm, string> = { reactive: "Reactive", proactive: "Proactive" };
