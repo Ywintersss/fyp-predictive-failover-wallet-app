@@ -77,12 +77,15 @@ describe("evaluation cells", () => {
   });
 });
 
+/** B3's chips are the Status badge markup: a full-radius badge with an icon (DESIGN 10.8). */
+const isChip = (element: HTMLElement) => element.classList.contains("rounded-full") && element.querySelector("svg") !== null;
+
 describe("the card", () => {
   test("header: scenario, arm with its threshold, outcome and run ID", () => {
     renderReport();
     expect(screen.getByText("Slow then crash")).toBeInTheDocument();
     expect(screen.getByText("Proactive, threshold 0.25")).toBeInTheDocument();
-    expect(screen.getByText("Failover")).toBeInTheDocument();
+    expect(isChip(screen.getByText("Failover"))).toBe(true);
     expect(screen.getByTitle("r-20261208T100000Z-ab12")).toBeInTheDocument();
   });
 

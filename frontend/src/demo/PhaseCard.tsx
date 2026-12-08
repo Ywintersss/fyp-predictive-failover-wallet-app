@@ -1,20 +1,13 @@
 import { Check, Circle, CircleDot, type LucideIcon } from "lucide-react";
 import { useId } from "react";
 import { Card } from "../components/data/Card";
+import { EndReasonChip, PhaseChip } from "../components/demo";
 import { InlineAlert } from "../components/feedback/InlineAlert";
 import { Skeleton } from "../components/feedback/Skeleton";
 import { cn } from "../lib/cn";
 import { formatElapsed, formatTInj, MILESTONE_LABEL, msSince, orderMilestones, phaseWord, STEPS } from "./phases";
 import type { DemoConnection } from "./polls";
-import type { DemoEndReason, DemoStatus, Milestone } from "./types";
-
-/** Plain words for now; B3's EndReasonChip replaces them once it is on this branch (CC-170). */
-const END_REASON_WORD: Record<DemoEndReason, string> = {
-  completed: "Completed",
-  aborted: "Aborted",
-  gate_failed: "Gate failed",
-  error: "Error",
-};
+import type { DemoStatus, Milestone } from "./types";
 
 type StepState = { word: "Done" | "Now" | "Next"; icon: LucideIcon };
 const DONE: StepState = { word: "Done", icon: Check };
@@ -95,9 +88,12 @@ export const PhaseCard = ({ status, connection, nowMs }: PhaseCardProps) => {
 
   return (
     <Card aria-labelledby={titleId} className="flex flex-col gap-md">
-      <h2 id={titleId} className="text-label-lg text-fg">
-        Run phases
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-sm">
+        <h2 id={titleId} className="text-label-lg text-fg">
+          Run phases
+        </h2>
+        <PhaseChip phase={status.phase} />
+      </div>
       <p className="sr-only" aria-live="polite">
         Phase: {phaseWord(status.phase)}
       </p>
@@ -137,8 +133,8 @@ export const PhaseCard = ({ status, connection, nowMs }: PhaseCardProps) => {
               <p className="text-body-sm text-fg-muted">No run in progress</p>
             ) : (
               <div className="flex flex-col gap-xs text-body-sm">
-                <p className="text-fg">
-                  Last run: <span className="text-label-md">{END_REASON_WORD[status.end_reason]}</span>
+                <p className="flex flex-wrap items-center gap-xs text-fg">
+                  Last run: <EndReasonChip reason={status.end_reason} />
                 </p>
                 {status.message ? <p className="text-fg-muted">{status.message}</p> : null}
               </div>

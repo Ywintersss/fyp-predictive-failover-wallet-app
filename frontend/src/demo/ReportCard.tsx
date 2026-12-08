@@ -2,11 +2,9 @@ import { useId } from "react";
 import { Card } from "../components/data/Card";
 import { DataTable, type Column } from "../components/data/DataTable";
 import { IdText } from "../components/data/IdText";
+import { RunOutcomeChip } from "../components/demo";
 import { ARM_LABEL, liveCells, otherArm, packValue, recordedValue, REPORT_ROWS, SCENARIO_LABEL, unmatchedFigures, formatFigure, type ReportRowKey } from "./report";
-import type { DemoReport, DemoRunOutcome, GhostRun } from "./types";
-
-/** Plain words for now; B3's RunOutcomeChip replaces them once it is on this branch (CC-170). */
-const OUTCOME_WORD: Record<DemoRunOutcome, string> = { failover: "Failover", false_failover: "False failover", no_failover: "No failover" };
+import type { DemoReport, GhostRun } from "./types";
 
 export type ReportGhosts = { same: GhostRun | null; other: GhostRun | null };
 export type ReportCardProps = { report: DemoReport; ghosts: ReportGhosts };
@@ -51,7 +49,7 @@ export const ReportCard = ({ report, ghosts }: ReportCardProps) => {
       <div className="flex flex-wrap items-center gap-sm text-body-md">
         <span>{SCENARIO_LABEL[report.scenario]}</span>
         <span>{armLine}</span>
-        <span className="text-label-md">{OUTCOME_WORD[report.outcome]}</span>
+        <RunOutcomeChip outcome={report.outcome} />
         <IdText id={report.run_id} name="Run ID" />
       </div>
       <DataTable caption="Run report" columns={columns} rows={[...REPORT_ROWS]} rowKey={(row) => row.key} state="ready" emptyMessage="No report." />

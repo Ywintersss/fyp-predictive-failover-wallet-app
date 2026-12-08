@@ -6,6 +6,9 @@ import { demoStatusFixture, milestoneFixture } from "./testFixtures";
 const renderCard = (props: Partial<PhaseCardProps>) =>
   render(<PhaseCard status={demoStatusFixture()} connection="ok" nowMs={Date.parse("2026-12-08T10:01:42.000Z")} {...props} />);
 
+/** B3's chips are the Status badge markup: a full-radius badge with an icon (DESIGN 10.8). */
+const isChip = (element: HTMLElement) => element.classList.contains("rounded-full") && element.querySelector("svg") !== null;
+
 const steps = () => within(screen.getByRole("list", { name: "Run phases" })).getAllByRole("listitem");
 
 describe("the phase step list (SCREENS 4.10 item 3, DESIGN 10.8)", () => {
@@ -36,8 +39,19 @@ describe("the phase step list (SCREENS 4.10 item 3, DESIGN 10.8)", () => {
 
   test("idle after a run: the last run's end reason and X1's message", () => {
     renderCard({ status: demoStatusFixture({ end_reason: "aborted", message: "Inject fault not pressed within 180 s" }) });
-    expect(screen.getByText("Aborted")).toBeInTheDocument();
+    expect(isChip(screen.getByText("Aborted"))).toBe(true);
     expect(screen.getByText("Inject fault not pressed within 180 s")).toBeInTheDocument();
+  });
+
+  test.each([
+    ["idle", "No run"],
+    ["observing", "Fault on"],
+    ["blocked", "Blocked"],
+  ] as const)("the card title carries the phase chip: %s is %s", (phase, word) => {
+    renderCard({ status: demoStatusFixture({ phase }) });
+    const heading = screen.getByRole("heading", { name: /Run phases/ });
+    const chip = within(heading.parentElement as HTMLElement).getByText(word);
+    expect(isChip(chip)).toBe(true);
   });
 
   test("blocked: the danger alert with X1's message in place of the list", () => {
