@@ -17,9 +17,11 @@ export type Scale = {
   step: number;
 };
 
-/** Label row height in px; three rows sit above the plot. */
+/** Label row height in px. Three label rows sit above the plot, then a row for numbered dots. */
 export const ROW_H = 14;
-const MARGIN = { left: 36, right: 12, top: 3 * ROW_H + 6, bottom: 38 };
+/** Centre of the numbered-dot row, under the three label rows. */
+export const DOT_Y = 3 * ROW_H + 9;
+const MARGIN = { left: 36, right: 12, top: 3 * ROW_H + 20, bottom: 38 };
 
 export const makeScale = (width: number, height: number, yTop: number): Scale => {
   const left = MARGIN.left;

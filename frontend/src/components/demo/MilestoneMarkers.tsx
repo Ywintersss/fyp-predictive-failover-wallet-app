@@ -1,7 +1,7 @@
 import { stackLabels, X_MAX, X_MIN } from "./chartMath";
 import { MILESTONE_SHORT_LABEL } from "./milestoneLabels";
 import type { PlacedMilestone } from "./placement";
-import { ROW_H, type Scale } from "./scale";
+import { DOT_Y, ROW_H, type Scale } from "./scale";
 
 export type Marker = PlacedMilestone & {
   run: "live" | "recorded";
@@ -53,8 +53,8 @@ export const MilestoneMarkers = ({ markers, scale }: { markers: Marker[]; scale:
               </text>
             ) : (
               <g data-dot={m.number}>
-                <circle cx={x} cy={scale.top + 8} r={7} className="fill-surface stroke-fg" strokeWidth={1} />
-                <text x={x} y={scale.top + 11} textAnchor="middle" className="fill-fg text-label-sm tabular-nums">
+                <circle cx={x} cy={DOT_Y} r={7} className="fill-surface stroke-fg" strokeWidth={1} />
+                <text x={x} y={DOT_Y + 3} textAnchor="middle" className="fill-fg text-label-sm tabular-nums">
                   {m.number}
                 </text>
               </g>

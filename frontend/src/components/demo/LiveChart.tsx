@@ -162,7 +162,7 @@ const WindowBand = ({ scale }: { scale: Scale }) => (
 const NowLine = ({ t, scale }: { t: number; scale: Scale }) => (
   <g data-part="now">
     <line x1={scale.x(t)} x2={scale.x(t)} y1={scale.top} y2={scale.bottom} className="stroke-fg" strokeWidth={1} />
-    <text x={scale.x(t) - 4} y={scale.bottom - 6} textAnchor="end" className="fill-fg text-label-sm">
+    <text x={scale.x(t) + 4} y={scale.top + 12} className="fill-fg text-label-sm">
       Now
     </text>
   </g>
