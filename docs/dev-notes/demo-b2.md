@@ -1,6 +1,6 @@
 # Implementation notes: demo console, package B2 (the /demo page)
 
-Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3`), Sections 4.3, 5.2, 5.3, 11.4, 13 and 14. Spec: SCREENS 1.1, 1.4, 1.5, 1.6, 2.2, 2.3, 3, 4.8, 4.10; DESIGN 10.8 and 13. Brief B2 v1.0 with the user's rulings 1 to 4 and A to G of 8 Dec, and rulings 1 to 9 on the first stop (8 Dec). Numbering range: CC-160 to CC-179.
+Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3`), Sections 4.3, 5.2, 5.3, 11.4, 13 and 14. Spec: SCREENS 1.1, 1.4, 1.5, 1.6, 2.2, 2.3, 3, 4.8, 4.10; DESIGN 10.8 and 13. Brief B2 v1.0 with the user's rulings 1 to 4 and A to G of 8 Dec, rulings 1 to 9 on the first stop (8 Dec), and the update of 9 Dec after B1 and B3 merged. Numbering range: CC-160 to CC-179.
 
 ### CC-160 · Decision · DEMO-B2 · 2026-12-08
 - **What:** The demo client (`frontend/src/demo/client.ts`) reuses the app's one openapi-fetch client from `ApiContext`, so the 5 s timeout and the no-retry rule apply unchanged. The key goes in the typed `params.header["X-Demo-Key"]` of X3 to X6, which the generated schema requires on exactly those four routes. X1 and X2 are not in this file (CC-177). X3 to X6 go through a small local `execute` that records the SCREENS 2.3 debug fields. `lib/api.ts` is not edited.
@@ -66,16 +66,16 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Needs review:** No
 
 ### CC-169 · Decision · DEMO-B2 · 2026-12-08
-- **What:** Seed accounts 998, 999 and 1000 are three rows in `SEED_ACCOUNTS` (`frontend/src/mocks/fixtures.ts`), with the IDs of plan 11.2 item 5, owner names "Seed account 998" to "Seed account 1000" (the real seed's names, `services/tests/unit/test_dbinit_pure.py:17`) and RM 10,000.00 each. `FIXTURE_IDS` is unchanged. The full suite passed with the rows in (no account count or picker list changed). The page's `LANE_ACCOUNTS` stays empty until B1's `demo/accounts.ts` is on this branch (ruling B).
+- **What:** Seed accounts 998, 999 and 1000 are three rows in `SEED_ACCOUNTS` (`frontend/src/mocks/fixtures.ts`), built from B1's `DEMO_ACCOUNTS` since step 20 so the IDs have one source, owner names "Seed account 998" to "Seed account 1000" (the real seed's names, `services/tests/unit/test_dbinit_pure.py:17`) and RM 10,000.00 each. `FIXTURE_IDS` is unchanged. The full suite passed with the rows in (no account count or picker list changed). Since step 19 the page passes `DEMO_ACCOUNTS` to the lane.
 - **Why:** Ruling 2 of 8 Dec, option (a): the lane then runs on the wallet's one mock, inside its timeout, network-error and run-lock scenarios.
 - **Alternatives:** (b) a ledger in `demoHandlers.ts` (a second copy of the wallet's mock logic); (c) a request to B1.
 - **Affects:** `frontend/src/mocks/fixtures.ts`
 - **Needs review:** No. The mock balance is a choice; the real seed balance is not in the contract.
 
 ### CC-170 · Decision · DEMO-B2 · 2026-12-08
-- **What:** Until B3's chips are on this branch, the end reason (`PhaseCard.tsx`) and the run outcome (`ReportCard.tsx`) are plain words with the chip texts of DESIGN 10.8. They are replaced by `EndReasonChip` and `RunOutcomeChip` in the step after B3's merge. The live chart card and the recent requests card are not built yet; `useLiveFeed` already runs on the page.
-- **Why:** Brief, ORDER.
-- **Alternatives:** None.
+- **What:** Until B3's merge the end reason and run outcome were plain words. Since step 17 they are B3's `EndReasonChip` (idle, after a run, "Last run: {chip}") and `RunOutcomeChip` (report header), and `PhaseChip` sits beside the "Run phases" title, so the phase shows also when `blocked` replaces the step list. All three come from `components/demo/index.ts`.
+- **Why:** Brief, ORDER; DESIGN 10.8.
+- **Alternatives:** The phase chip inside the current step (the step already says "Now"; under `blocked` there is no step).
 - **Affects:** `frontend/src/demo/PhaseCard.tsx`, `frontend/src/demo/ReportCard.tsx`, `frontend/src/pages/DemoPage.tsx`
 - **Needs review:** No
 
@@ -105,7 +105,7 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Why:** The routes test waits 1 s for a lazily imported page; a cold transform of the larger module graph can take longer.
 - **Alternatives:** None taken.
 - **Affects:** None
-- **Needs review:** No
+- **Needs review:** No. After the merge of 9 Dec the timeouts did not recur: on the final code two full runs each passed 67 files and 792 tests (the run straight after `npm ci`, before steps 17 to 20, passed 67 files and 778 tests).
 
 ### CC-175 · Finding · DEMO-B2 · 2026-12-08
 - **What:** Test-first order: steps 1 to 4, 6, 7 and 8 and the freeze change in step 9 had their tests run RED before the code. The pure control and phase logic of step 5 and the page of step 9 were written in the same pass as their tests, so no RED run was observed for them. Afterwards (ruling 5 of 8 Dec) the code was broken on purpose once per test group, the tests run, and the file restored with `git checkout`; no broken state was committed:
@@ -113,7 +113,10 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
   - `controls.ts`, Start no longer waits for contact (the `contact !== null` check dropped): `logic.test.ts` 1 failed of 18, `ControlsCard.test.tsx` 1 failed of 18.
   - `DemoPage.tsx`, the `PhaseCard` line dropped: `DemoPage.test.tsx` 4 failed of 5.
   - `DemoPage.tsx`, the lost-contact alert line dropped: `DemoPage.test.tsx` 1 failed of 5.
-  Steps 11, 13 and 15 were test-first with RED observed (13: both new milestone tests failed; 15: the wording test failed).
+  Steps 11, 13 and 15 were test-first with RED observed (13: both new milestone tests failed; 15: the wording test failed). Steps 17 and 18 were test-first with RED observed (17: five chip tests; 18: three figure-table tests). The page tests of step 19 were written after the code, so each was checked by breaking the code once and restoring it with `sed`:
+  - `useGhostRun.ts` refetching a loaded ghost (`enabled: true`): "each ghost is read once" failed.
+  - `DemoPage.tsx` showing held data for any run (`current = held.runId !== null`): "in preparing the last run's samples are not shown" failed.
+  - `DemoPage.tsx` passing no same-arm ghost to the report: "both arms' recorded runs fill their columns" failed.
 - **Why:** Recorded so the review knows which tests were seen failing, and how.
 - **Alternatives:** None.
 - **Affects:** `frontend/src/demo/controls.ts`, `frontend/src/demo/phases.ts`, `frontend/src/demo/logic.test.ts`, `frontend/src/pages/DemoPage.tsx`, `frontend/src/pages/DemoPage.test.tsx`
@@ -138,3 +141,23 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Alternatives:** Keeping the hooks in `polls.ts` with X1 and X2 passed in (the hook file would still be a caller).
 - **Affects:** `frontend/src/demo/useDemoQuery.ts`, `frontend/src/demo/polls.ts`, `frontend/src/demo/client.ts`, `frontend/src/demo/ControlsCard.tsx`, `frontend/src/demo/KeyField.tsx`, `frontend/src/pages/DemoPage.tsx`, their tests
 - **Needs review:** No. The real guard test runs once main is merged in.
+
+### CC-178 · Decision · DEMO-B2 · 2026-12-09
+- **What:** The live chart card and X7 (brief items 6 and 9).
+  - `LiveChartCard.tsx`: title "Transfers per second", a "Compare with" select ("{Other arm}, recorded run (other arm)", the default, and "{Arm}, recorded run (same arm)"), and B3's `LiveChart`, which draws the sentences, the "Show the numbers" table and the recorded-run notes itself. The ghost ID is `ghostId(scenario, arm)` from the run the page shows.
+  - The scenario and arm choice moved from `ControlsCard` to the page (`choice` and `onChoice` props), and `shownChoice` in `controls.ts` gives both the controls and the chart the same pair: this browser's choice at idle, X1's run from Start until idle.
+  - X7: `ghostQuery(api, id)` in `client.ts` builds the query options (the request line stays in the client); `useGhostRun.ts` reads them through `useWalletQuery`, so the read freeze stops X7, with `meta: { tracksConnection: false }`. A ghost that has loaded is never read again (the query turns off once its data is cached). A failed read shows "The recorded run could not be loaded. Reload the page to try again." and is not retried.
+  - The report takes both arms' ghosts for the report's scenario through the same hook; a ghost shared with the chart is read once.
+  - The chart and the "Recent requests" card (B3's `RecentRequestsTable` under an h2 "Recent requests") get the held seconds and samples only while the held run ID equals X1's `run_id`. In `preparing` (`run_id` null) they start empty; at idle X1 keeps the last `run_id`, so the finished run stays.
+  - Tests: `createGhostHandlers` in `mocks/demoHandlers.ts` serves the committed files in tests; the browser worker does not register it, so in mock mode Vite serves `public/ghosts/`.
+- **Why:** SCREENS 4.10 items 4 and 7; SCREENS 1.6 (X7 frozen, ruling 1c); B3 facts 3 to 9.
+- **Alternatives:** A ghost hook calling `readGhostRun(api, ...)` directly in a new file (would need a new CC-054 list entry, which the update of 9 Dec rules out). Note for review: B1's CC-054 regex does not match `ghostQuery(api, id)`, so `useGhostRun.ts` is held to the freeze by B1's check c (a value import of `demo/client` needs a freeze gate; it calls `useWalletQuery`) and by the runtime test, in which no `/ghosts/` request leaves during `run-active`.
+- **Affects:** `frontend/src/demo/LiveChartCard.tsx`, `frontend/src/demo/useGhostRun.ts`, `frontend/src/demo/client.ts`, `frontend/src/demo/controls.ts`, `frontend/src/demo/ControlsCard.tsx`, `frontend/src/demo/ControlsCard.test.tsx`, `frontend/src/mocks/demoHandlers.ts`, `frontend/src/pages/DemoPage.tsx`, `frontend/src/pages/DemoPage.test.tsx`
+- **Needs review:** Yes (the "Compare with" option wording, and the regex note above).
+
+### CC-179 · Decision · DEMO-B2 · 2026-12-09
+- **What:** `FIGURE_ROW` (`report.ts`) maps eleven labels from the four files in `frontend/public/ghosts/`, exactly as C1 wrote them. Time to recovery: the two MTTR means (pack) and `MTTR, run 038d`, `a87c`, `90b8` (run figures). Failed transfers in the window: "Failed transfers in each of 5 runs" and "Failed transfers, run 90b8" (pack) and the four "Failed transfers in the 83.041 s window, run ..." (run figures). Not mapped, so listed under "Results pack": the single-run failed-transfer figures that come several to an arm ("lowest of 5", "highest of 5", "value 1 of 3" to "3 of 3"), disruption, crossings and TP or FP rates. The first-failure and first-ack rows still take the recorded run's own value from its milestones.
+- **Why:** Ruling C. A row cell holds one pack figure; picking one of several single-run values would hide the others.
+- **Alternatives:** Matching by label prefix ("MTTR, ") (would silently map a relabelled figure).
+- **Affects:** `frontend/src/demo/report.ts`, `frontend/src/demo/ReportCard.test.tsx`
+- **Needs review:** No. A test fails if a mapped label disappears from every file; relabelled files need the table updated.
