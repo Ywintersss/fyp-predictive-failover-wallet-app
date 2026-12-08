@@ -17,7 +17,7 @@ const renderCard = (props: Partial<ControlsCardProps> = {}) => {
   const view = render(
     <ApiContext.Provider value={testApiClient(100)}>
       <ToastProvider>
-        <ControlsCard status={demoStatusFixture()} connection="ok" evaluationRunning={false} onStatus={onStatus} nowMs={Date.now()} {...props} />
+        <ControlsCard status={demoStatusFixture()} connection="ok" frozenReason={null} onStatus={onStatus} nowMs={Date.now()} {...props} />
       </ToastProvider>
     </ApiContext.Provider>,
   );
@@ -169,9 +169,17 @@ describe("scenario and arm", () => {
 
   test("an evaluation run disables Start with its line", () => {
     saveDemoKey(KEY);
-    renderCard({ evaluationRunning: true });
+    renderCard({ frozenReason: "An evaluation run is in progress." });
     expect(button("Start")).toBeDisabled();
-    expect(screen.getByText("An evaluation run is in progress.")).toBeInTheDocument();
+    expect(screen.getAllByText("An evaluation run is in progress.").length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("during the read freeze Check key sends nothing", () => {
+    renderCard({ frozenReason: "Paused while an experiment run is in progress." });
+    fireEvent.change(screen.getByLabelText("Demo key"), { target: { value: KEY } });
+    expect(button("Check key")).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText("Demo key").closest("form") as HTMLFormElement);
+    expect(requestLog).toEqual([]);
   });
 });
 

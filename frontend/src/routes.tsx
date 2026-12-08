@@ -10,6 +10,7 @@ import { ActivityPage } from "./pages/ActivityPage";
 import { ReceiptPage } from "./pages/ReceiptPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { StatusPage } from "./pages/StatusPage";
+import { DemoPage } from "./pages/DemoPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OpenAccountPage } from "./pages/OpenAccountPage";
 
@@ -34,6 +35,8 @@ export const routes: RouteObject[] = [
           { path: "notifications", element: <RequireAccount><NotificationsPage /></RequireAccount> },
           { path: "accounts/new", element: <OpenAccountPage /> },
           { path: "status", element: <StatusPage /> },
+          // No RequireAccount: anyone can watch and use the lane (SCREENS 4.10 Access).
+          { path: "demo", element: <DemoPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

@@ -18,7 +18,8 @@ export const REASON = {
 
 export type ButtonState = { enabled: boolean; reason: string | null };
 export type ControlStates = { start: ButtonState; inject: ButtonState; abort: ButtonState };
-export type ControlInput = { status: DemoStatus | null; connection: DemoConnection; keyAccepted: boolean; evaluationRunning: boolean };
+/** frozenReason: the read freeze stops X3 to X6 (SCREENS 1.6 item 1); "An evaluation run is in progress." during one. */
+export type ControlInput = { status: DemoStatus | null; connection: DemoConnection; keyAccepted: boolean; frozenReason: string | null };
 
 const ABORTABLE: ReadonlySet<DemoPhase> = new Set<DemoPhase>(["preparing", "warming_up", "fault_armed", "observing", "reporting"]);
 const on: ButtonState = { enabled: true, reason: null };
@@ -33,14 +34,14 @@ const contactReason = (connection: DemoConnection): string | null =>
  * idle (DESIGN 13 item 10), so lost contact keeps Start and Inject fault disabled, while Abort
  * stays as the last known phase allowed.
  */
-export const controlState = ({ status, connection, keyAccepted, evaluationRunning }: ControlInput): ControlStates => {
+export const controlState = ({ status, connection, keyAccepted, frozenReason }: ControlInput): ControlStates => {
   const contact = contactReason(connection);
   const phase = status?.phase ?? null;
 
   const start = ((): ButtonState => {
     if (!keyAccepted) return off(REASON.noKey);
+    if (frozenReason !== null) return off(frozenReason);
     if (contact !== null || phase === null) return off(contact ?? REASON.connecting);
-    if (evaluationRunning) return off(REASON.evaluation);
     if (phase === "blocked") return off(REASON.blocked);
     if (phase !== "idle") return off(REASON.runInProgress);
     return on;
@@ -48,6 +49,7 @@ export const controlState = ({ status, connection, keyAccepted, evaluationRunnin
 
   const inject = ((): ButtonState => {
     if (!keyAccepted) return off(REASON.noKey);
+    if (frozenReason !== null) return off(frozenReason);
     if (contact !== null || status === null) return off(contact ?? REASON.connecting);
     if (status.fault_enabled) return on;
     return off(faultPressedThisRun(status) ? REASON.injected : REASON.opensAfterWarmUp);
@@ -55,6 +57,7 @@ export const controlState = ({ status, connection, keyAccepted, evaluationRunnin
 
   const abort = ((): ButtonState => {
     if (!keyAccepted) return off(REASON.noKey);
+    if (frozenReason !== null) return off(frozenReason);
     if (phase === null) return off(REASON.connecting);
     if (ABORTABLE.has(phase)) return on;
     return off(phase === "resetting" ? REASON.resetting : REASON.nothingToAbort);

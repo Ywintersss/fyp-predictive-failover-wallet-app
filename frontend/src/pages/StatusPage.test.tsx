@@ -19,7 +19,7 @@ test("one row per service with reachability and database role, and the Load Gene
   expect(within(table).getAllByRole("cell", { name: "Reachable" })).toHaveLength(4);
   const loadgen = screen.getByRole("region", { name: "Load Generator" });
   expect(within(loadgen).getByText("Idle")).toBeInTheDocument();
-  expect(screen.getByText("Checks pause during experiment runs. Use Grafana to watch a run.")).toBeInTheDocument();
+  expect(screen.getByText("Checks pause during evaluation runs and continue during demo runs. Use Grafana to watch a run.")).toBeInTheDocument();
 });
 
 test("a service that does not answer is unreachable with an unknown role", async () => {

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useApi } from "../app/ApiContext";
 import { invalidateAccountReads } from "../app/queries";
+import { useFrozen } from "../app/runStatus";
 import { runCheck, runRequest, type Outcome } from "../lib/api";
 import { failureFor, NOT_SENT_MESSAGE, rejectionFor, STILL_UNREACHABLE, UNKNOWN_MESSAGE } from "../outcome/messages";
 import { upsertLaneAttempt, type LaneAttempt, type LaneState } from "./laneStore";
@@ -33,6 +34,8 @@ export type LaneTarget = { fromId: string; toId: string; toLabel: string; amount
 export const useLane = () => {
   const api = useApi();
   const queryClient = useQueryClient();
+  // T1 and T3 stop during the read freeze (SCREENS 1.6); the card also disables them.
+  const frozen = useFrozen();
   const inFlight = useRef(false);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
@@ -41,7 +44,7 @@ export const useLane = () => {
     invalidateAccountReads(queryClient, accountId).catch((error: unknown) => console.error("Demo lane: balance refresh failed", error));
 
   const send = async (target: LaneTarget): Promise<void> => {
-    if (inFlight.current) return;
+    if (inFlight.current || frozen) return;
     inFlight.current = true;
     setSending(true);
     const id = crypto.randomUUID();
@@ -66,7 +69,7 @@ export const useLane = () => {
 
   /** T3 on the primary, manual only (SCREENS 2.1). */
   const check = async (attempt: LaneAttempt): Promise<void> => {
-    if (checking.has(attempt.id)) return;
+    if (checking.has(attempt.id) || frozen) return;
     setChecking((current) => new Set(current).add(attempt.id));
     try {
       const { outcome, debug } = await runCheck(api, attempt.id);

@@ -20,7 +20,7 @@ const MESSAGES: Record<Exclude<KeyCheckResult, "accepted">, string> = {
  * DESIGN 10.8 secret field. Critical: the value lives only in this input until X3 accepts it,
  * then only in sessionStorage. It is never read from or written to a URL, and never logged.
  */
-export const KeyField = () => {
+export const KeyField = ({ disabledReason }: { disabledReason: string | null }) => {
   const api = useApi();
   const storedKey = useDemoKey();
   const [value, setValue] = useState("");
@@ -31,7 +31,8 @@ export const KeyField = () => {
   const check = async (event: FormEvent) => {
     event.preventDefault();
     const key = value.trim();
-    if (key === "" || checking) return;
+    // X3 is a request like any other: the read freeze stops it (SCREENS 1.6 item 1).
+    if (key === "" || checking || disabledReason !== null) return;
     setChecking(true);
     setError(null);
     try {
@@ -83,7 +84,7 @@ export const KeyField = () => {
           </div>
         )}
       </Field>
-      <Button type="submit" variant="secondary" loading={checking}>
+      <Button type="submit" variant="secondary" loading={checking} disabled={disabledReason !== null} disabledReason={disabledReason ?? undefined}>
         Check key
       </Button>
     </form>

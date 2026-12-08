@@ -6,9 +6,10 @@ const LINKS = [
   { to: "/activity", label: "Activity", end: false },
   { to: "/notifications", label: "Notifications", end: false },
   { to: "/status", label: "Status", end: false },
+  { to: "/demo", label: "Demo", end: false },
 ] as const;
 
-/** SCREENS.md 3.1: Home, Activity, Notifications, Status. NavLink sets aria-current on the active one. */
+/** SCREENS.md 3.1: Home, Activity, Notifications, Status, Demo. NavLink sets aria-current on the active one. */
 export const MainNav = () => (
   <ul className="flex flex-col gap-xs sm:flex-row sm:gap-sm">
     {LINKS.map((link) => (

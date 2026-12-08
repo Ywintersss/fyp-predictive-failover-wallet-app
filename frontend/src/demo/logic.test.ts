@@ -8,7 +8,7 @@ const input = (phase: DemoPhase | null, extra: Partial<ControlInput> = {}, statu
   status: phase === null ? null : demoStatusFixture({ phase, ...statusExtra }),
   connection: phase === null ? "connecting" : "ok",
   keyAccepted: true,
-  evaluationRunning: false,
+  frozenReason: null,
   ...extra,
 });
 
@@ -16,7 +16,7 @@ describe("the enable table (SCREENS 4.10 item 2)", () => {
   test("Start: enabled only when idle, with the key and no evaluation run", () => {
     expect(controlState(input("idle")).start).toEqual({ enabled: true, reason: null });
     expect(controlState(input("idle", { keyAccepted: false })).start).toEqual({ enabled: false, reason: REASON.noKey });
-    expect(controlState(input("idle", { evaluationRunning: true })).start).toEqual({ enabled: false, reason: REASON.evaluation });
+    expect(controlState(input("idle", { frozenReason: REASON.evaluation })).start).toEqual({ enabled: false, reason: REASON.evaluation });
     expect(controlState(input("blocked")).start).toEqual({ enabled: false, reason: REASON.blocked });
     for (const phase of ["preparing", "warming_up", "fault_armed", "observing", "reporting", "resetting"] as const) {
       expect(controlState(input(phase)).start).toEqual({ enabled: false, reason: REASON.runInProgress });
@@ -64,6 +64,11 @@ describe("the enable table (SCREENS 4.10 item 2)", () => {
     const lostIdle = controlState(input("idle", { connection: "lost" }));
     expect(lostIdle.start.enabled).toBe(false);
     expect(controlState(input("resetting", { connection: "lost" })).abort.enabled).toBe(false);
+  });
+
+  test("the read freeze stops X3 to X6: every button disabled with the freeze reason (SCREENS 1.6)", () => {
+    const frozen = controlState(input("fault_armed", { frozenReason: "Paused." }, { fault_enabled: true }));
+    expect(frozen).toEqual({ start: { enabled: false, reason: "Paused." }, inject: { enabled: false, reason: "Paused." }, abort: { enabled: false, reason: "Paused." } });
   });
 
   test("connecting: nothing is enabled", () => {

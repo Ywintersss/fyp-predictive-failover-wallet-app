@@ -34,7 +34,8 @@ const ARM_OPTIONS = [
 export type ControlsCardProps = {
   status: DemoStatus | null;
   connection: DemoConnection;
-  evaluationRunning: boolean;
+  /** Non-null while the read freeze stops X3 to X6 (SCREENS 1.6); the reason line to show. */
+  frozenReason: string | null;
   /** A 202 DemoStatus, shown at once until the next X1 poll replaces it (D377). */
   onStatus: (status: DemoStatus) => void;
   nowMs: number;
@@ -43,7 +44,7 @@ export type ControlsCardProps = {
 type Failure = { alert: DemoAlert; debug: RequestDebug | null };
 
 /** SCREENS 4.10 item 2: key, scenario, arm, and Start, Inject fault and Abort. */
-export const ControlsCard = ({ status, connection, evaluationRunning, onStatus, nowMs }: ControlsCardProps) => {
+export const ControlsCard = ({ status, connection, frozenReason, onStatus, nowMs }: ControlsCardProps) => {
   const api = useApi();
   const key = useDemoKey();
   const titleId = useId();
@@ -55,7 +56,7 @@ export const ControlsCard = ({ status, connection, evaluationRunning, onStatus, 
   // One press at a time from this browser; a POST is never repeated by the page (SCREENS 1.4 item 5).
   const inFlight = useRef(false);
 
-  const states = controlState({ status, connection, keyAccepted: key !== null, evaluationRunning });
+  const states = controlState({ status, connection, keyAccepted: key !== null, frozenReason });
   // From Start until idle, the controls show X1's run, not this browser's choice (SCREENS 4.10).
   const idle = status?.phase === "idle" && connection === "ok";
   const shownScenario = !idle && status?.scenario ? status.scenario : scenario;
@@ -64,7 +65,7 @@ export const ControlsCard = ({ status, connection, evaluationRunning, onStatus, 
   const applying = isApplyingFault(status);
 
   const run = async (command: DemoCommand) => {
-    if (inFlight.current || key === null) return;
+    if (inFlight.current || key === null || frozenReason !== null) return;
     inFlight.current = true;
     setPending(command.kind);
     setFailure(null);
@@ -91,7 +92,7 @@ export const ControlsCard = ({ status, connection, evaluationRunning, onStatus, 
       <h2 id={titleId} className="text-label-lg text-fg">
         Controls
       </h2>
-      <KeyField />
+      <KeyField disabledReason={frozenReason} />
       <fieldset disabled={!idle} className="flex flex-col gap-md disabled:opacity-70">
         <legend className="sr-only">Run settings</legend>
         <div className="flex flex-col gap-xs">

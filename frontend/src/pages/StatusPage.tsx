@@ -83,7 +83,7 @@ export const StatusPage = () => {
 
   return (
     <div className="mx-auto flex max-w-table flex-col gap-lg">
-      <PageHeader title="System status" description="Checks pause during experiment runs. Use Grafana to watch a run." />
+      <PageHeader title="System status" description="Checks pause during evaluation runs and continue during demo runs. Use Grafana to watch a run." />
       {running ? <p className="text-body-sm text-fg-muted">Paused during experiment run</p> : null}
       <ServiceHealthPanel rows={rows} state={nothingYet ? "loading" : "ready"} />
       <LoadGeneratorCard />
