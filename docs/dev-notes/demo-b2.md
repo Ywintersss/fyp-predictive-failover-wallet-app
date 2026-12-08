@@ -1,9 +1,9 @@
 # Implementation notes: demo console, package B2 (the /demo page)
 
-Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3`), Sections 4.3, 5.2, 5.3, 11.4, 13 and 14. Spec: SCREENS 1.1, 1.4, 1.5, 1.6, 2.2, 2.3, 3, 4.8, 4.10; DESIGN 10.8 and 13. Brief B2 v1.0 with the user's rulings 1 to 4 and A to G of 8 Dec. Numbering range: CC-160 to CC-179.
+Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3`), Sections 4.3, 5.2, 5.3, 11.4, 13 and 14. Spec: SCREENS 1.1, 1.4, 1.5, 1.6, 2.2, 2.3, 3, 4.8, 4.10; DESIGN 10.8 and 13. Brief B2 v1.0 with the user's rulings 1 to 4 and A to G of 8 Dec, and rulings 1 to 9 on the first stop (8 Dec). Numbering range: CC-160 to CC-179.
 
 ### CC-160 · Decision · DEMO-B2 · 2026-12-08
-- **What:** The demo client (`frontend/src/demo/client.ts`) reuses the app's one openapi-fetch client from `ApiContext`, so the 5 s timeout and the no-retry rule apply unchanged. The key goes in the typed `params.header["X-Demo-Key"]` of X3 to X6, which the generated schema requires on exactly those four routes. X1 and X2 go through `runRead`. X3 to X6 go through a small local `execute` that records the SCREENS 2.3 debug fields. `lib/api.ts` is not edited.
+- **What:** The demo client (`frontend/src/demo/client.ts`) reuses the app's one openapi-fetch client from `ApiContext`, so the 5 s timeout and the no-retry rule apply unchanged. The key goes in the typed `params.header["X-Demo-Key"]` of X3 to X6, which the generated schema requires on exactly those four routes. X1 and X2 are not in this file (CC-177). X3 to X6 go through a small local `execute` that records the SCREENS 2.3 debug fields. `lib/api.ts` is not edited.
 - **Why:** Ruling 1 to 4: prefer reusing `lib/api.ts`'s exports. `runRequest` cannot carry X4 to X6: its `classify` counts only 200 and 201 as success, so a 202 `DemoStatus` would read as unknown. `execute` and `debugFor` in `api.ts` are not exported, so about 25 lines that build a `RequestDebug` are copied into `client.ts`. `RequestDebug` has no header field, so the key cannot reach the debug block or `logRequest`.
 - **Alternatives:** A second client with a key middleware (a second timeout path to keep in step); exporting `execute` from `api.ts` (B0's file).
 - **Affects:** `frontend/src/demo/client.ts`, `frontend/src/demo/client.test.ts`, `frontend/src/demo/types.ts`
@@ -17,17 +17,17 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Needs review:** No
 
 ### CC-162 · Decision · DEMO-B2 · 2026-12-08
-- **What:** `frontend/src/demo/useDemoQuery.ts` is the package's one direct `useQuery`, used only by X1 and X2. It never reads the freeze and sets `meta: { tracksConnection: false }`. `refetchIntervalInBackground` keeps TanStack's default of false, which gives the pause while the tab is hidden. Intervals come from `DemoIntervalsContext` (1 s by default; tests shorten them).
+- **What:** `frontend/src/demo/useDemoQuery.ts` is the package's one direct `useQuery`, and since step 11 the only file that sends X1 and X2: it holds their two request functions and the hooks `useDemoStatus` and `useLiveFeed`. It never reads the freeze and sets `meta: { tracksConnection: false }`. `refetchIntervalInBackground` keeps TanStack's default of false, which gives the pause while the tab is hidden. Intervals come from `DemoIntervalsContext` (1 s by default; tests shorten them).
 - **Why:** Ruling 1: `useWalletQuery` (`app/useWalletQuery.ts:22-23`) turns a query off while frozen, which SCREENS 1.5 forbids for X1 and X2. `connection.ts:46` already honours `tracksConnection`.
 - **Alternatives:** An option on `useWalletQuery` (a shared file; the ruling chose the separate hook).
 - **Affects:** `frontend/src/demo/useDemoQuery.ts`, `frontend/src/demo/config.ts`, `frontend/src/demo/polls.ts`
-- **Needs review:** No. Until B1 adds the file to `test/guards.test.ts`, the CC-044 guard test fails on `demo/b2` (CC-167 lists the full request).
+- **Needs review:** No. Until B1's guard change is on this branch, the CC-044 guard test fails on `demo/b2` (CC-167).
 
 ### CC-163 · Decision · DEMO-B2 · 2026-12-08
-- **What:** X2's held data (`useLiveFeed` in `polls.ts`): seconds merged by `t_s` with the newer value winning, samples and totals replaced, `totals.t_s` -1 read as "no second closed" (`totals` null). `after_s` is the newest held `t_s`, sent only while the held run ID equals X1's `run_id`; otherwise it is omitted, so a new run is read from its start. A 404 `DEMO_NOT_RUNNING` is returned as no data and changes nothing. The held seconds clear when X1 shows a different non-null `run_id`, or when a feed for another run arrives.
+- **What:** X2's held data (`useLiveFeed` in `useDemoQuery.ts`, merge logic `applyFeed` in `polls.ts`): seconds merged by `t_s` with the newer value winning, samples and totals replaced, `totals.t_s` -1 read as "no second closed" (`totals` null). `after_s` is the newest held `t_s`, sent only while the held run ID equals X1's `run_id`; otherwise it is omitted, so a new run is read from its start. A 404 `DEMO_NOT_RUNNING` is returned as no data and changes nothing. The held seconds clear when X1 shows a different non-null `run_id`, or when a feed for another run arrives.
 - **Why:** SCREENS 1.5 and 4.10 states; plan 11.4 fact 3. In `preparing` the `run_id` is null (plan 5.3), so the last run's seconds stay until the new run's ID appears in `warming_up`.
 - **Alternatives:** Clearing at Start (the run ID is not known yet, and plan 11.4 fact 3 keeps the run's seconds).
-- **Affects:** `frontend/src/demo/polls.ts`, `frontend/src/demo/polls.test.tsx`
+- **Affects:** `frontend/src/demo/polls.ts`, `frontend/src/demo/useDemoQuery.ts`, `frontend/src/demo/polls.test.tsx`
 - **Needs review:** No
 
 ### CC-164 · Decision · DEMO-B2 · 2026-12-08
@@ -35,7 +35,7 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Why:** The first matching proxy entry wins, as in `vercel.json` (plan 11.3). `changeOrigin` is true because the control hostname behind the tunnel is routed by host name; a local control API ignores Host. Dev server only; nothing on the measured path.
 - **Alternatives:** Reading `process.env` inside `vite.proxy.ts` without touching `vite.config.ts` (would skip `.env` files, unlike `WALLET_API_TARGET`, D192).
 - **Affects:** `frontend/vite.proxy.ts`, `frontend/vite.proxy.test.ts`, `frontend/vite.config.ts`, `frontend/vite.config.test.ts`
-- **Needs review:** Yes: `vite.config.ts` was not named in ruling A.
+- **Needs review:** No. The four `vite.config.ts` lines were granted after the fact (ruling 4 of 8 Dec). Checked: `npm run build` with `WALLET_DEMO_TARGET=http://b2-dummy-demo-target.invalid:9` set; `dist/` holds no file with that value, with `WALLET_DEMO_TARGET` or with `WALLET_`.
 
 ### CC-165 · Decision · DEMO-B2 · 2026-12-08
 - **What:** Mock control API (`frontend/src/mocks/demoHandlers.ts`), computed from an injectable clock on each request. Compressed timing: preparing 2 s, warming_up 4 s, fault deadline 30 s after `fault_ready`, press to injection 1.5 s, observing 8 s, reporting 2 s, resetting 3 s. `run_id` is null in `preparing`. `act`, `primary_frozen` and the report's two milestones arrive in `reporting`, placed by their own times. `promotion` is sent twice and the second replaces the first. Outcomes: slow-then-crash is `failover`; slow-recovers is `false_failover` on proactive and `no_failover` on reactive, with D389's nulls. Key `demo`: 422 without the header (not counted), 401 for a wrong key, 429 for every keyed route for 60 s after five wrong keys in 60 s. The `slow`, `timeout` and `network-error` scenarios apply. Registered by one line in `frontend/src/mocks/browser.ts:9`, plus its import at line 3; `mocks/handlers.ts` is untouched.
@@ -52,11 +52,11 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Needs review:** Yes (wording)
 
 ### CC-167 · Decision · DEMO-B2 · 2026-12-08
-- **What:** The read freeze stops X3 to X6 and the lane's T1 and T3 (SCREENS 1.6 item 1: only L1, X1 and X2 pass). `controlState` takes `frozenReason`; while it is set, all three buttons and "Check key" are disabled with that line ("An evaluation run is in progress." during an evaluation run, otherwise `useFreezeReason`'s text). `useLane` checks `useFrozen` before sending, as `useMoneyRequest` does. Found by B1's CC-054 guard in `test/guards.test.ts`, which also lists the modules that may call the API directly.
+- **What:** The read freeze stops X3 to X7 and the lane's T1 and T3 (SCREENS 1.6 item 1: only L1, X1 and X2 pass). `controlState` takes `frozenReason`; while it is set, all three buttons and "Check key" are disabled with that line ("An evaluation run is in progress." during an evaluation run, otherwise `useFreezeReason`'s text). Since step 11 every file with a value import from `demo/client` reads the freeze itself: `ControlsCard.tsx` computes `frozenReason` from `useRunStatus` and `useFreezeReason` (the page no longer passes it), and `KeyField.tsx` checks `useFrozen` before X3. `useLane` checks `useFrozen` before sending, as `useMoneyRequest` does. Found by B1's CC-054 guard in `test/guards.test.ts`.
 - **Why:** SCREENS 1.6 item 1 and the CC-054 guard. Until B1 merges, `running` is true during a demo run too (`runStatus.tsx:44`), so on `demo/b2` a demo run disables the controls and the lane. B1's change to `running` removes that.
 - **Alternatives:** Letting X3 to X6 through the freeze (SCREENS 1.6 names only X1 and X2).
-- **Affects:** `frontend/src/demo/controls.ts`, `frontend/src/demo/ControlsCard.tsx`, `frontend/src/demo/KeyField.tsx`, `frontend/src/demo/useLane.ts`, `frontend/src/pages/DemoPage.tsx`
-- **Needs review:** Yes. Request to B1 for `test/guards.test.ts`: `demo/useDemoQuery.ts` in the direct-`useQuery` allowance (line 55); `demo/client.ts` and `demo/polls.ts` in `REQUEST_DEFINITIONS` (line 67; X1 and X2 are exempt from the freeze like L1); `demo/useLane.ts` in `FREEZE_CHECKED` (line 69). Until then the CC-044 and CC-054 guard tests fail on `demo/b2`.
+- **Affects:** `frontend/src/demo/controls.ts`, `frontend/src/demo/ControlsCard.tsx`, `frontend/src/demo/ControlsCard.test.tsx`, `frontend/src/demo/KeyField.tsx`, `frontend/src/demo/useLane.ts`, `frontend/src/pages/DemoPage.tsx`
+- **Needs review:** No. Ruling 1 of 8 Dec: B1 adds `demo/useDemoQuery.ts` (line 55), `demo/useDemoQuery.ts` and `demo/client.ts` (line 67) and `demo/useLane.ts` (`FREEZE_CHECKED`), plus a test that X1 and X2 appear only in `useDemoQuery.ts`. `demo/polls.ts` is not listed; it now sends nothing. Until B1's change is on this branch the CC-044 and CC-054 guard tests fail here, on exactly `demo/useDemoQuery.ts` (1 + 3 lines), `demo/client.ts` (5) and `demo/useLane.ts` (3).
 
 ### CC-168 · Decision · DEMO-B2 · 2026-12-08
 - **What:** The lane without `useMoneyRequest` (ruling 3). Reused, imported unchanged: `runRequest` and `runCheck` (`lib/api.ts`), `failureFor`, `rejectionFor`, `UNKNOWN_MESSAGE`, `STILL_UNREACHABLE`, `NOT_SENT_MESSAGE` (`outcome/messages.ts`), `useDisplayedBalance` (`app/balances.tsx`), `invalidateAccountReads` (`app/queries.ts`), `DebugDetails`, `BalanceCard`, `StatusBadge`. Nothing copied. A `rejected` outcome shows the Failed badge with the rejection message, because DESIGN 10.8 gives the lane four badges (Sent, Failed, Unknown, Not sent). Every press has a fresh ID (ruling F), so a 409 `IDEMPOTENCY_CONFLICT` is always `failed`. Attempts, with their debug fields, are kept in `vl-demo-lane` (at most 50, newest first); the account choice in `vl-demo-lane-account`.
@@ -65,12 +65,12 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Affects:** `frontend/src/demo/useLane.ts`, `frontend/src/demo/laneStore.ts`, `frontend/src/demo/LaneCard.tsx`, `frontend/src/demo/LaneCard.test.tsx`
 - **Needs review:** No
 
-### CC-169 · Open · DEMO-B2 · 2026-12-08
-- **What:** Seed accounts 998, 999 and 1000 are not in the mock database (`frontend/src/mocks/fixtures.ts` holds five fixture people). In mock mode the lane's T1 and Q2 for those IDs would answer 404. The lane tests use three fixture accounts through the `accounts` prop. The page's `LANE_ACCOUNTS` stays empty until B1's `demo/accounts.ts` is on this branch (ruling B), so the page shows no lane yet.
-- **Why:** `fixtures.ts` and `db.ts` belong to no package; adding accounts there could change other tests (for example the Q1 picker's list).
-- **Alternatives:** (a) three seed rows in `fixtures.ts`; (b) `demoHandlers.ts` answers T1, Q2 and T3 for the three IDs with its own small ledger; (c) a request to B1.
-- **Affects:** `frontend/src/pages/DemoPage.tsx`
-- **Needs review:** Yes: needs a ruling.
+### CC-169 · Decision · DEMO-B2 · 2026-12-08
+- **What:** Seed accounts 998, 999 and 1000 are three rows in `SEED_ACCOUNTS` (`frontend/src/mocks/fixtures.ts`), with the IDs of plan 11.2 item 5, owner names "Seed account 998" to "Seed account 1000" (the real seed's names, `services/tests/unit/test_dbinit_pure.py:17`) and RM 10,000.00 each. `FIXTURE_IDS` is unchanged. The full suite passed with the rows in (no account count or picker list changed). The page's `LANE_ACCOUNTS` stays empty until B1's `demo/accounts.ts` is on this branch (ruling B).
+- **Why:** Ruling 2 of 8 Dec, option (a): the lane then runs on the wallet's one mock, inside its timeout, network-error and run-lock scenarios.
+- **Alternatives:** (b) a ledger in `demoHandlers.ts` (a second copy of the wallet's mock logic); (c) a request to B1.
+- **Affects:** `frontend/src/mocks/fixtures.ts`
+- **Needs review:** No. The mock balance is a choice; the real seed balance is not in the contract.
 
 ### CC-170 · Decision · DEMO-B2 · 2026-12-08
 - **What:** Until B3's chips are on this branch, the end reason (`PhaseCard.tsx`) and the run outcome (`ReportCard.tsx`) are plain words with the chip texts of DESIGN 10.8. They are replaced by `EndReasonChip` and `RunOutcomeChip` in the step after B3's merge. The live chart card and the recent requests card are not built yet; `useLiveFeed` already runs on the page.
@@ -86,12 +86,12 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Affects:** `frontend/src/demo/report.ts`, `frontend/src/demo/ReportCard.tsx`, `frontend/src/demo/ReportCard.test.tsx`
 - **Needs review:** No. `FIGURE_ROW` is filled after B3's merge, and may need a follow-up if C1's relabelled files arrive later.
 
-### CC-172 · Open · DEMO-B2 · 2026-12-08
-- **What:** SCREENS 4.10 gives Start the reason line "The cluster is blocked. See the alert above.", but item 3 puts the blocked alert in place of the step list, which is below the controls card. The page follows item 3, so the alert is below the line that points to it.
-- **Why:** The two passages disagree on placement.
+### CC-172 · Decision · DEMO-B2 · 2026-12-08
+- **What:** Start's blocked reason line reads "The cluster is blocked. See the alert below.". SCREENS 4.10 said "above", but item 3 puts the blocked alert in place of the step list, below the controls card.
+- **Why:** Ruling 3 of 8 Dec. The user applies the same one-word erratum to SCREENS.md.
 - **Alternatives:** Placing the blocked alert above the controls card (moves it away from where item 3 puts it).
-- **Affects:** `frontend/src/demo/PhaseCard.tsx`, `frontend/src/demo/controls.ts`
-- **Needs review:** Yes: a spec question, not changed here.
+- **Affects:** `frontend/src/demo/controls.ts`, `frontend/src/demo/logic.test.ts`
+- **Needs review:** No
 
 ### CC-173 · Decision · DEMO-B2 · 2026-12-08
 - **What:** Scenario and arm are disabled by wrapping the two `SegmentedControl`s in a native `<fieldset disabled>`, which disables every radio inside. `components/forms/SegmentedControl.tsx` has no `disabled` prop and is not B2's file.
@@ -108,8 +108,33 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Needs review:** No
 
 ### CC-175 · Finding · DEMO-B2 · 2026-12-08
-- **What:** Test-first order: steps 1 to 4, 6, 7 and 8 and the freeze change in step 9 had their tests run RED before the code. The pure control and phase logic of step 5 and the page of step 9 were written in the same pass as their tests, so no RED run was observed for them.
-- **Why:** Recorded so the review knows which tests were not seen failing.
+- **What:** Test-first order: steps 1 to 4, 6, 7 and 8 and the freeze change in step 9 had their tests run RED before the code. The pure control and phase logic of step 5 and the page of step 9 were written in the same pass as their tests, so no RED run was observed for them. Afterwards (ruling 5 of 8 Dec) the code was broken on purpose once per test group, the tests run, and the file restored with `git checkout`; no broken state was committed:
+  - `controls.ts`, Inject fault's enable condition flipped (`if (!status.fault_enabled) return on;`): `logic.test.ts` 1 failed of 18, `ControlsCard.test.tsx` 2 failed of 18.
+  - `controls.ts`, Start no longer waits for contact (the `contact !== null` check dropped): `logic.test.ts` 1 failed of 18, `ControlsCard.test.tsx` 1 failed of 18.
+  - `DemoPage.tsx`, the `PhaseCard` line dropped: `DemoPage.test.tsx` 4 failed of 5.
+  - `DemoPage.tsx`, the lost-contact alert line dropped: `DemoPage.test.tsx` 1 failed of 5.
+  Steps 11, 13 and 15 were test-first with RED observed (13: both new milestone tests failed; 15: the wording test failed).
+- **Why:** Recorded so the review knows which tests were seen failing, and how.
 - **Alternatives:** None.
 - **Affects:** `frontend/src/demo/controls.ts`, `frontend/src/demo/phases.ts`, `frontend/src/demo/logic.test.ts`, `frontend/src/pages/DemoPage.tsx`, `frontend/src/pages/DemoPage.test.tsx`
 - **Needs review:** No
+
+### CC-176 · Decision · DEMO-B2 · 2026-12-08
+- **What:** The page's milestone list keeps every milestone X1 holds, a kind sent twice included, sorted by `at` (stable, so equal times keep X1's order), and shows each row's position as a number, 1, 2, 3 and so on, in an `<ol>`. This replaces CC-165's "one entry per kind, the later one winning" in the list; the mock still sends `promotion` twice.
+- **Why:** B3's request through ruling 7 of 8 Dec: B3's numbered dots (`numberMarkers` in `components/demo/MilestoneMarkers.tsx` on `demo/b3`) number all live milestones sorted by time, and DESIGN 10.8.1 item 5 matches a dot to this list. Tested with a second promotion that arrives last but happened earlier, which takes number 3 and moves the rest down.
+- **Alternatives:** Keeping one row per kind (the numbers would then not match the chart's dots).
+- **Affects:** `frontend/src/demo/phases.ts`, `frontend/src/demo/PhaseCard.tsx`, `frontend/src/demo/logic.test.ts`, `frontend/src/demo/PhaseCard.test.tsx`
+- **Needs review:** No
+
+### CC-177 · Decision · DEMO-B2 · 2026-12-08
+- **What:** Ruling 1 of 8 Dec, choices and results.
+  - (a) X1 and X2 folded into `useDemoQuery.ts` (`statusRequest`, `liveRequest`, `useDemoStatus`, `useLiveFeed`; the `useDemoQuery` helper is no longer exported). `polls.ts` keeps only pure state: `demoQueryKeys`, `DemoConnection`, `LIVE_PHASES`, `HeldLive`, `EMPTY_LIVE`, `applyFeed`. Each request-call line in `useDemoQuery.ts` (lines 22, 27, 28) names `/api/demo/status` or `/api/demo/live`.
+  - (b) `client.ts` holds X3 to X7, `execute` and its debug record; no hooks, no `useQuery`, no timers, and it never names X1's or X2's path. There is no key middleware: the key goes per call into the typed `X-Demo-Key` header param of X3 to X6 only (CC-160), so nothing needs keying by path.
+  - (c) X7 is `readGhostRun(api, ghostId)` in `client.ts` (`GET /ghosts/{ghost_id}.json` through `runRead`, no key). Its caller arrives with the live chart card, after B3's merge, and must be freeze-gated.
+  - (d) Value importers of `demo/client`: `ControlsCard.tsx` (calls `useFreezeReason`) and `KeyField.tsx` (calls `useFrozen`). Error decoding was already its own module (`alerts.ts`).
+  - (e) Grep results: X1 and X2 paths outside tests, mocks and `*.d.ts`: only `demo/useDemoQuery.ts`. Request calls or `useQuery` in `polls.ts`: none. Hooks, `useQuery`, timers or X1 and X2 paths in `client.ts`: none.
+  - B1's runtime request (ruling 8): `DemoPage.test.tsx` renders the full app on `/demo` under `run-active` with an active account; X1, X2 and L1 each go out at least twice, and the request log holds nothing else from the first render on.
+- **Why:** D395 allows one freeze-exempt file.
+- **Alternatives:** Keeping the hooks in `polls.ts` with X1 and X2 passed in (the hook file would still be a caller).
+- **Affects:** `frontend/src/demo/useDemoQuery.ts`, `frontend/src/demo/polls.ts`, `frontend/src/demo/client.ts`, `frontend/src/demo/ControlsCard.tsx`, `frontend/src/demo/KeyField.tsx`, `frontend/src/pages/DemoPage.tsx`, their tests
+- **Needs review:** No. The real guard test runs once main is merged in.
