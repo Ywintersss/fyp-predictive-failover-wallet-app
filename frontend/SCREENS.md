@@ -2,7 +2,7 @@
 
 Status: agreed 26 September 2026. Changes go through a spec change request (see `docs/CC_KICKOFF.md`, Section 9).
 
-This file specifies the nine wallet routes, the rules every screen shares and the outcome model for money-moving requests. Visual rules and components are in `DESIGN.md`. Endpoint IDs (A1, T1, Q3 and so on) refer to the API contract.
+This file specifies the ten wallet routes, the rules every screen shares and the outcome model for money-moving requests. Visual rules and components are in `DESIGN.md`. Endpoint IDs (A1, T1, Q3 and so on) refer to the API contract.
 
 The wallet UI is a demo client. It is never part of a measured run, and Section 1.6 describes how it gets out of the way when one starts.
 

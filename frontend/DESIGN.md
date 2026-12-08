@@ -280,9 +280,9 @@ Components are hand-rolled on top of native elements. Native first: `<select>`, 
 |---|---|
 | Unknown-outcome state | Warning alert. Heading "Status unknown". Primary action "Check status". Never offers "Send again" until a check has run |
 | Run-lock banner | Info banner. "An experiment run is in progress. Sending and live updates are paused until it ends at {time}." |
+| Demo-run banner | Info banner. "A demo run is in progress. Transfers may fail or time out while the fault is on." Link "Open the demo console" to `/demo`. Not shown on `/demo` |
 | Connection-lost banner | Warning banner. "Can't reach the wallet service. Showing the last data received." Clears on the next successful response |
 | Error boundary page | Full page. "This page stopped working." Actions: Reload, Go to home. In dev mode it also shows the error and stack |
-| Demo-run banner | Info banner. "A demo run is in progress. Transfers may fail or time out while the fault is on." Link "Open the demo console" to `/demo`. Not shown on `/demo` |
 
 ### 10.8 Demo console
 
