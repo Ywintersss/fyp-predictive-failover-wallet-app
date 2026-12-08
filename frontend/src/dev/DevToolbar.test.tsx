@@ -3,12 +3,12 @@ import { expect, test } from "vitest";
 import { SCENARIO_STORAGE_KEY } from "../mocks/scenarios";
 import { DevToolbar } from "./DevToolbar";
 
-test("lists the eight scenarios and starts from the saved one", () => {
+test("lists the nine scenarios and starts from the saved one", () => {
   window.sessionStorage.setItem(SCENARIO_STORAGE_KEY, "replica-lag");
   render(<DevToolbar />);
   const select = screen.getByLabelText("Mock scenario");
   expect(select).toHaveValue("replica-lag");
-  expect(screen.getAllByRole("option")).toHaveLength(8);
+  expect(screen.getAllByRole("option")).toHaveLength(9);
   expect(screen.getByText("Reads return data from before the latest write.")).toBeInTheDocument();
 });
 
