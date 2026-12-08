@@ -1,0 +1,877 @@
+{
+ "ghost_id": "slow-then-crash-proactive",
+ "source_run_id": "r-20261203T032753Z-a87c",
+ "scenario": "slow-then-crash",
+ "arm": "proactive",
+ "theta": 0.25,
+ "params_id": "eks-cal-1",
+ "aligned_at": "injection",
+ "seconds": [
+  {
+   "t_inj_s": -60,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -59,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -58,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -57,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -56,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -55,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -54,
+   "transfers_ok": 28,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -53,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -52,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -51,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -50,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -49,
+   "transfers_ok": 43,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -48,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -47,
+   "transfers_ok": 40,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -46,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -45,
+   "transfers_ok": 28,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -44,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -43,
+   "transfers_ok": 30,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -42,
+   "transfers_ok": 30,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -41,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -40,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -39,
+   "transfers_ok": 40,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -38,
+   "transfers_ok": 41,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -37,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -36,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -35,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -34,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -33,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -32,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -31,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -30,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -29,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -28,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -27,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -26,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -25,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -24,
+   "transfers_ok": 43,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -23,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -22,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -21,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -20,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -19,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -18,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -17,
+   "transfers_ok": 40,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -16,
+   "transfers_ok": 40,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -15,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -14,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -13,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -12,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -11,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -10,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -9,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -8,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -7,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -6,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -5,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -4,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -3,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -2,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": -1,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 0,
+   "transfers_ok": 42,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 1,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 2,
+   "transfers_ok": 41,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 3,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 4,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 5,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 6,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 7,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 8,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 9,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 10,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 11,
+   "transfers_ok": 41,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 12,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 13,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 14,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 15,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 16,
+   "transfers_ok": 13,
+   "transfers_failed": 23
+  },
+  {
+   "t_inj_s": 17,
+   "transfers_ok": 0,
+   "transfers_failed": 42
+  },
+  {
+   "t_inj_s": 18,
+   "transfers_ok": 0,
+   "transfers_failed": 42
+  },
+  {
+   "t_inj_s": 19,
+   "transfers_ok": 19,
+   "transfers_failed": 17
+  },
+  {
+   "t_inj_s": 20,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 21,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 22,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 23,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 24,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 25,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 26,
+   "transfers_ok": 41,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 27,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 28,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 29,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 30,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 31,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 32,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 33,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 34,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 35,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 36,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 37,
+   "transfers_ok": 27,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 38,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 39,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 40,
+   "transfers_ok": 39,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 41,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 42,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 43,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 44,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 45,
+   "transfers_ok": 30,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 46,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 47,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 48,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 49,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 50,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 51,
+   "transfers_ok": 30,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 52,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 53,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 54,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 55,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 56,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 57,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 58,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 59,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 60,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 61,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 62,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 63,
+   "transfers_ok": 29,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 64,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 65,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 66,
+   "transfers_ok": 43,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 67,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 68,
+   "transfers_ok": 32,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 69,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 70,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 71,
+   "transfers_ok": 29,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 72,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 73,
+   "transfers_ok": 31,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 74,
+   "transfers_ok": 29,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 75,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 76,
+   "transfers_ok": 37,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 77,
+   "transfers_ok": 29,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 78,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 79,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 80,
+   "transfers_ok": 38,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 81,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 82,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 83,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 84,
+   "transfers_ok": 41,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 85,
+   "transfers_ok": 27,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 86,
+   "transfers_ok": 36,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 87,
+   "transfers_ok": 34,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 88,
+   "transfers_ok": 42,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 89,
+   "transfers_ok": 35,
+   "transfers_failed": 0
+  },
+  {
+   "t_inj_s": 90,
+   "transfers_ok": 33,
+   "transfers_failed": 0
+  }
+ ],
+ "milestones": [
+  {
+   "kind": "fault_injected",
+   "t_inj_s": 0.0
+  },
+  {
+   "kind": "act",
+   "t_inj_s": 14.289713
+  },
+  {
+   "kind": "first_failed_write",
+   "t_inj_s": 16.435035
+  },
+  {
+   "kind": "promotion",
+   "t_inj_s": 17.809706
+  },
+  {
+   "kind": "first_ack_after_promotion",
+   "t_inj_s": 19.519818
+  },
+  {
+   "kind": "primary_frozen",
+   "t_inj_s": 45.003041
+  }
+ ],
+ "run_figures": [
+  {
+   "label": "MTTR, run a87c",
+   "value": 3.084783232999996,
+   "unit": "s",
+   "n": 1,
+   "stat": "single_run",
+   "source": "analysis.json of r-20261203T032753Z-a87c"
+  },
+  {
+   "label": "Disruption, run a87c",
+   "value": 3.202273808000001,
+   "unit": "s",
+   "n": 1,
+   "stat": "single_run",
+   "source": "analysis.json of r-20261203T032753Z-a87c"
+  },
+  {
+   "label": "Failed transfers in the 83.041 s window, run a87c",
+   "value": 124,
+   "unit": "transfers",
+   "n": 1,
+   "stat": "single_run",
+   "source": "analysis.json of r-20261203T032753Z-a87c"
+  },
+  {
+   "label": "Data loss, run a87c",
+   "value": 0,
+   "unit": "transfers",
+   "n": 1,
+   "stat": "single_run",
+   "source": "analysis.json of r-20261203T032753Z-a87c"
+  }
+ ],
+ "pack_figures": [
+  {
+   "label": "MTTR, mean of 3 runs (2.102 to 3.094 s)",
+   "value": 2.76,
+   "unit": "s",
+   "n": 3,
+   "stat": "mean",
+   "source": "results pack Section 7"
+  },
+  {
+   "label": "Failed transfers, value 1 of 3",
+   "value": 76,
+   "unit": "transfers",
+   "n": 1,
+   "stat": "single_run",
+   "source": "results pack Section 7"
+  },
+  {
+   "label": "Failed transfers, value 2 of 3",
+   "value": 107,
+   "unit": "transfers",
+   "n": 1,
+   "stat": "single_run",
+   "source": "results pack Section 7"
+  },
+  {
+   "label": "Failed transfers, value 3 of 3",
+   "value": 124,
+   "unit": "transfers",
+   "n": 1,
+   "stat": "single_run",
+   "source": "results pack Section 7"
+  },
+  {
+   "label": "Crossed 0.25: 5 of 5 slow-then-crash references",
+   "value": 5,
+   "unit": "references",
+   "n": 5,
+   "stat": "count",
+   "source": "results pack Section 3"
+  },
+  {
+   "label": "TP rate at 0.25, 5 of 10 failing references (5 slow-then-crash, 5 crash)",
+   "value": 0.5,
+   "unit": "ratio",
+   "n": 10,
+   "stat": "rate",
+   "source": "results pack Section 3; scenarios, Section 1"
+  }
+ ],
+ "source_sha256": "df344bc614197bbbe8517d062ffcaa7944f0696a65bac3275646333f4b3bb88d"
+}
