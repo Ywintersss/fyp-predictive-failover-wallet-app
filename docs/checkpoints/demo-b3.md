@@ -88,3 +88,14 @@ No lint script exists; the gate is typecheck plus `npm test` (ruling of 8 Dec, i
 
 1. **Owner of `frontend/src/components/data/StatusBadge.tsx`** (later, not for this build): a generic variant taking a label, icon and colour classes, so `DemoBadge` can fold into it (ruling of 8 Dec, item 2).
 2. **B2**: number the page's milestone list as in Section 5, item 6.
+
+## 7. Addendum, 9 Dec: review follow-up
+
+Review of 8 Dec accepted the report with one follow-up. Commits: `demo-b3/10` (code, tests, dev notes) and `demo-b3/11` (this addendum and the CC-159 addition). The review named them `demo-b3/9` and `/10`; `demo-b3/9` was already the stop report, so both moved up one.
+
+`demo/b3` up to `demo-b3/9` (`2fe4709`) was fast-forwarded into `main` on the user's request before this review arrived. `demo-b3/10` and `/11` are on `demo/b3` only; `main` has not been touched again.
+
+1. **Copy (review item 3, CC-156).** "No seconds yet." is now "No traffic yet." The numbers table's caption and first column switch: "Transfers per second (0 is now)" and "Seconds (0 is now)" before the injection; "Transfers per second, by second from the fault" and "Seconds from fault" after it. The switch uses the window band's condition (injection known, or no run held). With no run held the chart shows the recorded run alone, aligned at the fault, so the fault-aligned words apply there too. Two new tests: before and after the injection, and the empty message.
+2. **Recorded-run markers (review item 4, CC-155).** A recorded marker whose label finds no row did become a numbered dot, numbered 1 to n in the recorded run, which could repeat a live number. Recorded dots now show R1, R2 ... by `t_inj_s` among recorded dots; live dots keep their milestone numbers. LiveChart adds a note when any recorded dot is drawn, for example "Recorded run markers: R1 First fail +14.3 s, R2 First ack +14.3 s." It ends with a full stop, as the other notes do. A recorded dot's `<title>` ends "(R1)". One new test.
+3. **Suite (review item 5, CC-159).** The user stopped the preview server and deleted `frontend/b3-preview/`. Afterwards: typecheck clean; two full `npm test` runs, each 55 files and 606 tests passed (603 plus 3 new). No failures in either run.
+4. **Section 4 item 3 and Section 5 item 6 now read:** the copy is accepted as reviewed. The numbered dots in Section 5 item 6 are live dots only; recorded dots use R1, R2 ... and are listed in the note under the chart, so B2's milestone list needs no recorded entries.

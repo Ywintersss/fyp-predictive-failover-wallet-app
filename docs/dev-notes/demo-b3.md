@@ -73,3 +73,4 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Alternatives:** None.
 - **Affects:** None
 - **Needs review:** Yes. The two timing failures are in other packages' tests; they did not occur at baseline in one run.
+- **Addendum (9 Dec, review item 5):** After the user stopped the preview Vite server and deleted `frontend/b3-preview/`, and after `demo-b3/10`: typecheck clean, then two full `npm test` runs, each 55 files and 606 tests passed (603 plus 3 new), no failures. The timing failures did not recur.
