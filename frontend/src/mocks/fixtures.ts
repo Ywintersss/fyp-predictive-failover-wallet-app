@@ -27,6 +27,10 @@ export const SEED_ACCOUNTS: readonly SeedAccount[] = [
   { id: FIXTURE_IDS.mei, ownerName: "Mei Ling Wong", balanceSen: 210_000n },
   { id: FIXTURE_IDS.ravi, ownerName: "Ravi Kumar", balanceSen: 4_525n },
   { id: FIXTURE_IDS.hana, ownerName: "Nur Hana", balanceSen: 0n },
+  // Seed accounts 998, 999 and 1000 for the demo lane (D374); IDs from plan 11.2 item 5.
+  { id: "fd2fc20f-ac9a-5319-9f2a-4b1d98c9ad61", ownerName: "Seed account 998", balanceSen: 1_000_000n },
+  { id: "7325bf74-031f-50d2-bace-c613bb68203f", ownerName: "Seed account 999", balanceSen: 1_000_000n },
+  { id: "584ec786-7bec-5d9a-8f43-9d79694ad5b6", ownerName: "Seed account 1000", balanceSen: 1_000_000n },
 ];
 
 const HOUR_MS = 3_600_000;
