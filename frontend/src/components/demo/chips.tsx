@@ -61,7 +61,10 @@ const REQUEST_OUTCOME: Record<LiveSample["outcome"], DemoBadgeSpec> = {
   server_error: { label: "Server error", icon: CircleX, classes: DANGER },
 };
 
-export const PhaseChip = ({ phase }: { phase: DemoPhase }) => <DemoBadge spec={PHASE[phase]} />;
+/** The phase chip's word, for text that names the phase (the chart's aria-label). */
+export const phaseWord = (phase: DemoPhase): string => PHASE[phase].label;
+
+export const PhaseChip =({ phase }: { phase: DemoPhase }) => <DemoBadge spec={PHASE[phase]} />;
 export const RunOutcomeChip = ({ outcome }: { outcome: DemoRunOutcome }) => <DemoBadge spec={RUN_OUTCOME[outcome]} />;
 export const EndReasonChip = ({ reason }: { reason: DemoEndReason }) => <DemoBadge spec={END_REASON[reason]} />;
 export const RequestOutcomeChip = ({ outcome }: { outcome: LiveSample["outcome"] }) => (
