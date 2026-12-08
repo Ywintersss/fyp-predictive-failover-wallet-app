@@ -1,7 +1,7 @@
 import { readStorage, writeStorage } from "../lib/storage";
 
 /** SCREENS.md 2.3, in the same order. */
-export const SCENARIOS = ["normal", "slow", "timeout", "db-unavailable", "upstream-unavailable", "network-error", "replica-lag", "run-active"] as const;
+export const SCENARIOS = ["normal", "slow", "timeout", "db-unavailable", "upstream-unavailable", "network-error", "replica-lag", "run-active", "demo-active"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 
 export const SCENARIO_STORAGE_KEY = "vl-mock-scenario";
@@ -15,6 +15,7 @@ export const SCENARIO_DESCRIPTIONS: Record<Scenario, string> = {
   "network-error": "Requests fail with a network error.",
   "replica-lag": "Reads return data from before the latest write.",
   "run-active": "The Load Generator reports a run in progress.",
+  "demo-active": "The Load Generator reports a demo run in progress.",
 };
 
 export const isScenario = (value: unknown): value is Scenario => typeof value === "string" && (SCENARIOS as readonly string[]).includes(value);

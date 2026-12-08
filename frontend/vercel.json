@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/api/demo/:path*", "destination": "https://fyp-control.shawncloud.dev/api/demo/:path*" },
+    { "source": "/api/:path*", "destination": "https://fyp-api.shawncloud.dev/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
