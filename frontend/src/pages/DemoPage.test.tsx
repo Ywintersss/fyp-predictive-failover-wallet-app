@@ -5,7 +5,7 @@ import { RouterProvider } from "react-router/dom";
 import { describe, expect, test } from "vitest";
 import { AppProviders } from "../app/AppProviders";
 import { DemoIntervalsContext } from "../demo/config";
-import { demoStatusFixture } from "../demo/testFixtures";
+import { demoStatusFixture, liveFeedFixture, liveSecondFixture } from "../demo/testFixtures";
 import { createMockDb } from "../mocks/db";
 import { createDemoHandlers, DEMO_MOCK_KEY, DEMO_MOCK_TIMING as T } from "../mocks/demoHandlers";
 import { createHandlers } from "../mocks/handlers";
@@ -124,4 +124,33 @@ describe("the mock run, end to end (SCREENS 2.3)", () => {
     // Every POST went once.
     expect(requestLog.filter((entry) => entry.startsWith("POST /api/demo/"))).toEqual(["POST /api/demo/runs", "POST /api/demo/runs/current/fault"]);
   }, 20_000);
+});
+
+describe("during an evaluation run (run-active)", () => {
+  const X1 = (entry: string) => entry === "GET /api/demo/status";
+  const X2 = (entry: string) => entry.startsWith("GET /api/demo/live");
+  const L1 = (entry: string) => entry === "GET /api/loadgen/status";
+
+  test("X1 and X2 go out through the real useDemoQuery and no wallet read does", async () => {
+    renderApp({
+      path: "/demo",
+      scenario: "run-active",
+      intervals: { runStatusMs: 50 },
+      overrides: [
+        http.get("*/api/demo/status", () => HttpResponse.json(demoStatusFixture({ phase: "observing", run_id: "r-1" }))),
+        http.get("*/api/demo/live", () => HttpResponse.json(liveFeedFixture("r-1", [liveSecondFixture(0)]))),
+      ],
+    });
+    expect((await screen.findAllByText("An evaluation run is in progress.")).length).toBeGreaterThanOrEqual(1);
+    await waitFor(
+      () => {
+        expect(requestLog.filter(X1).length).toBeGreaterThanOrEqual(2);
+        expect(requestLog.filter(X2).length).toBeGreaterThanOrEqual(2);
+        expect(requestLog.filter(L1).length).toBeGreaterThanOrEqual(2);
+      },
+      { timeout: 4000 },
+    );
+    // From the first render on: the shell's account, balance and notification reads never left.
+    expect(requestLog.filter((entry) => !X1(entry) && !X2(entry) && !L1(entry))).toEqual([]);
+  });
 });
