@@ -7,7 +7,10 @@ import { queryKeys, readLoadgen } from "./queries";
 export type RunStatus = {
   /** False until L1 has answered once, successfully or not. */
   known: boolean;
+  /** An evaluation run is in progress: state running and mode not exactly "demo". Freezes the wallet. */
   running: boolean;
+  /** A demo run is in progress: state running and mode exactly "demo". Never freezes (SCREENS.md 1.6, D368). */
+  demoRunning: boolean;
   /** null before the first answer; false when L1 failed (shown as Unreachable on /status). */
   reachable: boolean | null;
   runId: string | null;
@@ -17,7 +20,7 @@ export type RunStatus = {
 
 export const RUN_LOCK_REASON = "Paused while an experiment run is in progress.";
 
-const UNKNOWN: RunStatus = { known: false, running: false, reachable: null, runId: null, endsAt: null, checkedAt: null };
+const UNKNOWN: RunStatus = { known: false, running: false, demoRunning: false, reachable: null, runId: null, endsAt: null, checkedAt: null };
 // Outside AppProviders (isolated component tests) nothing polls L1, so nothing is frozen.
 // Inside the app, RunStatusProvider always supplies the real value.
 const NO_PROVIDER: RunStatus = { ...UNKNOWN, known: true };
@@ -41,9 +44,13 @@ export const RunStatusProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo((): RunStatus => {
     if (query.status === "pending") return UNKNOWN;
     // A generator that cannot answer is not driving a run (SCREENS.md 1.6).
-    if (query.status === "error") return { known: true, running: false, reachable: false, runId: null, endsAt: null, checkedAt: null };
+    if (query.status === "error") return { known: true, running: false, demoRunning: false, reachable: false, runId: null, endsAt: null, checkedAt: null };
     const status = query.data;
-    return { known: true, running: status.state === "running", reachable: true, runId: status.run_id, endsAt: status.ends_at, checkedAt: status.checked_at };
+    // Critical: only mode exactly "demo" unfreezes. "evaluation", null, missing (an older Load
+    // Generator) or any other value freezes the wallet (SCREENS.md 1.6, D368).
+    const active = status.state === "running";
+    const demo = active && status.mode === "demo";
+    return { known: true, running: active && !demo, demoRunning: demo, reachable: true, runId: status.run_id, endsAt: status.ends_at, checkedAt: status.checked_at };
   }, [query.status, query.data]);
 
   return <RunStatusContext.Provider value={value}>{children}</RunStatusContext.Provider>;
