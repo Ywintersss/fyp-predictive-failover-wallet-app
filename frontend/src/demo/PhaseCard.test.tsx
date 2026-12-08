@@ -1,0 +1,92 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import { PhaseCard, type PhaseCardProps } from "./PhaseCard";
+import { demoStatusFixture, milestoneFixture } from "./testFixtures";
+
+const renderCard = (props: Partial<PhaseCardProps>) =>
+  render(<PhaseCard status={demoStatusFixture()} connection="ok" nowMs={Date.parse("2026-12-08T10:01:42.000Z")} {...props} />);
+
+const steps = () => within(screen.getByRole("list", { name: "Run phases" })).getAllByRole("listitem");
+
+describe("the phase step list (SCREENS 4.10 item 3, DESIGN 10.8)", () => {
+  test("connecting: skeleton steps and the connecting line", () => {
+    renderCard({ status: null, connection: "connecting" });
+    expect(screen.getByText("Connecting to the control API")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Run phases" })).toBeNull();
+  });
+
+  test("the current step is marked, with Done before it, Next after it and its elapsed time", () => {
+    renderCard({ status: demoStatusFixture({ phase: "fault_armed", phase_since: "2026-12-08T10:00:00.000Z" }) });
+    const items = steps();
+    expect(items).toHaveLength(6);
+    expect(items[2]).toHaveAttribute("aria-current", "step");
+    expect(within(items[2] as HTMLElement).getByText("Now")).toBeInTheDocument();
+    expect(within(items[2] as HTMLElement).getByText("1:42")).toBeInTheDocument();
+    expect(within(items[2] as HTMLElement).getByText("Press Inject fault")).toBeInTheDocument();
+    expect(within(items[0] as HTMLElement).getByText("Done")).toBeInTheDocument();
+    expect(within(items[5] as HTMLElement).getByText("Next")).toBeInTheDocument();
+    expect(items.filter((item) => item.getAttribute("aria-current") === "step")).toHaveLength(1);
+  });
+
+  test("idle with no earlier run: no step current, and No run in progress", () => {
+    renderCard({});
+    expect(steps().some((item) => item.hasAttribute("aria-current"))).toBe(false);
+    expect(screen.getByText("No run in progress")).toBeInTheDocument();
+  });
+
+  test("idle after a run: the last run's end reason and X1's message", () => {
+    renderCard({ status: demoStatusFixture({ end_reason: "aborted", message: "Inject fault not pressed within 180 s" }) });
+    expect(screen.getByText("Aborted")).toBeInTheDocument();
+    expect(screen.getByText("Inject fault not pressed within 180 s")).toBeInTheDocument();
+  });
+
+  test("blocked: the danger alert with X1's message in place of the list", () => {
+    renderCard({ status: demoStatusFixture({ phase: "blocked", message: "Startup check in progress" }) });
+    expect(screen.queryByRole("list", { name: "Run phases" })).toBeNull();
+    expect(screen.getByText("The cluster needs manual recovery before the next run.")).toBeInTheDocument();
+    expect(screen.getByText("Startup check in progress")).toBeInTheDocument();
+    expect(screen.getByText("The console checks again every 30 s.")).toBeInTheDocument();
+  });
+
+  test("a polite live region announces the phase", () => {
+    renderCard({ status: demoStatusFixture({ phase: "observing" }) });
+    const region = screen.getByText("Phase: Fault on");
+    expect(region).toHaveAttribute("aria-live", "polite");
+  });
+
+  test("lost contact keeps the last phase, never idle", () => {
+    renderCard({ status: demoStatusFixture({ phase: "observing" }), connection: "lost" });
+    expect(steps()[3]).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByText("No run in progress")).toBeNull();
+  });
+});
+
+describe("the milestone list", () => {
+  test("sorted by time with long labels and seconds from injection", () => {
+    renderCard({
+      status: demoStatusFixture({
+        phase: "reporting",
+        milestones: [
+          milestoneFixture("fault_injected", "2026-12-08T10:01:00.000Z", 0),
+          milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", -60),
+          milestoneFixture("act", "2026-12-08T10:01:12.400Z", 12.4),
+        ],
+      }),
+    });
+    const rows = within(screen.getByRole("list", { name: "Milestones" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Load started"),
+      expect.stringContaining("Fault reached the primary"),
+      expect.stringContaining("Control plane acted"),
+    ]);
+    expect(within(rows[0] as HTMLElement).getByText("-60.0 s")).toBeInTheDocument();
+    expect(within(rows[2] as HTMLElement).getByText("+12.4 s")).toBeInTheDocument();
+    expect((rows[0] as HTMLElement).querySelector("time")).toHaveAttribute("datetime", "2026-12-08T10:00:00.000Z");
+  });
+
+  test("before the injection the seconds are blank", () => {
+    renderCard({ status: demoStatusFixture({ phase: "warming_up", milestones: [milestoneFixture("load_started", "2026-12-08T10:00:00.000Z", null)] }) });
+    const row = within(screen.getByRole("list", { name: "Milestones" })).getByRole("listitem");
+    expect(row.textContent).not.toMatch(/ s$/);
+  });
+});
