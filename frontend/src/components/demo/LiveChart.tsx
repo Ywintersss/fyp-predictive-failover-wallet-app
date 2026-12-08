@@ -3,7 +3,8 @@ import { DataTable, type Column } from "../data/DataTable";
 import { lastTenSummary, xTicks, yMax, type LastTen } from "./chartMath";
 import { phaseWord } from "./chips";
 import { GhostOverlay, HatchPattern } from "./GhostOverlay";
-import { MilestoneMarkers, numberMarkers, type Marker } from "./MilestoneMarkers";
+import { formatT, layoutMarkers, MilestoneMarkers, numberMarkers, type LaidOutMarker, type Marker } from "./MilestoneMarkers";
+import { MILESTONE_SHORT_LABEL } from "./milestoneLabels";
 import { placeLiveMilestones, placeLiveSeconds, tInjOffsetS, WINDOW_S, type PlacedSecond } from "./placement";
 import { linePath, makeScale, onAxis, type Scale } from "./scale";
 import type { DemoPhase, GhostRun, LiveSecond, Milestone } from "./types";
@@ -179,13 +180,30 @@ const lastTenSentence = (summary: LastTen): string => {
 
 type NumbersRow = { t: number; live: PlacedSecond | undefined; recorded: GhostRun["seconds"][number] | undefined };
 
-const NUMBER_COLUMNS: Column<NumbersRow>[] = [
-  { key: "t", header: "Seconds from fault", cell: (r) => (r.t > 0 ? `+${r.t}` : `${r.t}`), align: "right" },
+/** Caption and first column switch at the injection, as RecentRequestsTable's time column does. */
+const numbersCaption = (faultAligned: boolean): string =>
+  faultAligned ? "Transfers per second, by second from the fault" : "Transfers per second (0 is now)";
+
+const numberColumns = (faultAligned: boolean): Column<NumbersRow>[] => [
+  {
+    key: "t",
+    header: faultAligned ? "Seconds from fault" : "Seconds (0 is now)",
+    cell: (r) => (r.t > 0 ? `+${r.t}` : `${r.t}`),
+    align: "right",
+  },
   { key: "live-ok", header: "This run ok (live estimate)", cell: (r) => r.live?.ok ?? "n/a", align: "right" },
   { key: "live-failed", header: "This run failed (live estimate)", cell: (r) => r.live?.failed ?? "n/a", align: "right" },
   { key: "rec-ok", header: "Recorded run ok", cell: (r) => r.recorded?.transfers_ok ?? "n/a", align: "right" },
   { key: "rec-failed", header: "Recorded run failed", cell: (r) => r.recorded?.transfers_failed ?? "n/a", align: "right" },
 ];
+
+/** "Recorded run markers: R1 Acted +14.3 s, R2 ..." for recorded markers drawn as dots; null if none. */
+const recordedDotsNote = (laidOut: LaidOutMarker[]): string | null => {
+  const items = laidOut
+    .filter((m) => m.run === "recorded" && m.dot !== null)
+    .map((m) => `${m.dot} ${MILESTONE_SHORT_LABEL[m.kind]} ${formatT(m.t_inj_s)}`);
+  return items.length === 0 ? null : `Recorded run markers: ${items.join(", ")}.`;
+};
 
 /** One row per second held by either run, in time order. */
 const numbersRows = (placed: PlacedSecond[], ghost: GhostRun | null): NumbersRow[] => {
@@ -219,10 +237,14 @@ export const LiveChart = ({ seconds, milestones, phase, ghost }: LiveChartProps)
 
   const values = [...placed.flatMap((s) => [s.ok, s.failed]), ...(ghost?.seconds ?? []).flatMap((s) => [s.transfers_ok, s.transfers_failed])];
   const scale = makeScale(width, narrow ? 200 : 240, yMax(values));
+  const laidOut = layoutMarkers(markers, scale);
+  const dotsNote = recordedDotsNote(laidOut);
 
   const newest = placed[placed.length - 1];
   const nowT = phase !== null && NOW_PHASES.has(phase) && newest !== undefined ? newest.t_inj_s + 1 : null;
-  const showBand = injectionKnown || !runHeld;
+  // Aligned at the fault once the injection is known, and when no run is held (only the
+  // recorded run is drawn). Otherwise 0 is now. The band and the numbers table follow this.
+  const faultAligned = injectionKnown || !runHeld;
 
   const summary = lastTenSummary(placed, ghost?.seconds ?? null);
   const phaseText = phase === null ? "phase not known yet" : `phase ${phaseWord(phase)}`;
@@ -239,27 +261,28 @@ export const LiveChart = ({ seconds, milestones, phase, ghost }: LiveChartProps)
           <defs>
             <HatchPattern id={hatchId} />
           </defs>
-          {showBand && <WindowBand scale={scale} />}
+          {faultAligned && <WindowBand scale={scale} />}
           <Axes scale={scale} narrow={narrow} />
           {ghost !== null && <GhostOverlay ghost={ghost} scale={scale} hatchId={hatchId} />}
           <LiveSeries placed={placed} scale={scale} />
-          <MilestoneMarkers markers={markers} scale={scale} />
+          <MilestoneMarkers markers={laidOut} scale={scale} />
           {nowT !== null && onAxis(nowT - 1) && <NowLine t={nowT} scale={scale} />}
         </svg>
       </div>
       {!runHeld && <p className="text-body-sm text-fg-muted">Start a run to see live traffic.</p>}
       {runHeld && !injectionKnown && <p className="text-body-sm text-fg-muted">0 is now until the fault reaches the primary.</p>}
+      {dotsNote !== null && <p className="text-body-sm text-fg-muted">{dotsNote}</p>}
       {summary !== null && <p className="text-body-md text-fg">{lastTenSentence(summary)}</p>}
       <details className="text-body-sm">
         <summary className="cursor-pointer text-fg">Show the numbers</summary>
         <div className="mt-sm">
           <DataTable
-            caption="Transfers per second, by second from the fault"
-            columns={NUMBER_COLUMNS}
+            caption={numbersCaption(faultAligned)}
+            columns={numberColumns(faultAligned)}
             rows={numbersRows(placed, ghost)}
             rowKey={(r) => `${r.t}`}
             state="ready"
-            emptyMessage="No seconds yet."
+            emptyMessage="No traffic yet."
           />
         </div>
       </details>
