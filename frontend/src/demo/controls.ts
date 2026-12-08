@@ -5,7 +5,7 @@ import type { DemoPhase, DemoStatus } from "./types";
 export const REASON = {
   noKey: "Enter the demo key to use the controls.",
   runInProgress: "A run is in progress.",
-  blocked: "The cluster is blocked. See the alert above.",
+  blocked: "The cluster is blocked. See the alert below.",
   evaluation: "An evaluation run is in progress.",
   opensAfterWarmUp: "Inject fault opens after warm-up.",
   injected: "The fault has been injected.",

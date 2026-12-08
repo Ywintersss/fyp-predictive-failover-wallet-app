@@ -26,7 +26,7 @@ describe("the enable table (SCREENS 4.10 item 2)", () => {
   test("the reason lines read as SCREENS 4.10 says", () => {
     expect(REASON.noKey).toBe("Enter the demo key to use the controls.");
     expect(REASON.runInProgress).toBe("A run is in progress.");
-    expect(REASON.blocked).toBe("The cluster is blocked. See the alert above.");
+    expect(REASON.blocked).toBe("The cluster is blocked. See the alert below.");
     expect(REASON.evaluation).toBe("An evaluation run is in progress.");
     expect(REASON.opensAfterWarmUp).toBe("Inject fault opens after warm-up.");
     expect(REASON.injected).toBe("The fault has been injected.");
