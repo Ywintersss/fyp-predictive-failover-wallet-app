@@ -21,8 +21,8 @@ const install = (initial: Scenario) => {
 };
 
 describe("scenario storage", () => {
-  test("the eight scenarios are listed in SCREENS.md order", () => {
-    expect(SCENARIOS).toEqual(["normal", "slow", "timeout", "db-unavailable", "upstream-unavailable", "network-error", "replica-lag", "run-active"]);
+  test("the nine scenarios are listed in SCREENS.md order", () => {
+    expect(SCENARIOS).toEqual(["normal", "slow", "timeout", "db-unavailable", "upstream-unavailable", "network-error", "replica-lag", "run-active", "demo-active"]);
   });
 
   test("defaults to normal and remembers the choice in sessionStorage", () => {
@@ -111,6 +111,14 @@ describe("scenario behaviour", () => {
     install("run-active");
     const { data } = await testApiClient().GET("/api/loadgen/status");
     expect(data).toMatchObject({ state: "running", run_id: expect.any(String), ends_at: expect.any(String) });
+    // No mode, as an older Load Generator sends: the wallet must still freeze (D368).
+    expect(data).not.toHaveProperty("mode");
+  });
+
+  test('demo-active makes L1 report running with mode "demo" (SCREENS.md 2.3)', async () => {
+    install("demo-active");
+    const { data } = await testApiClient().GET("/api/loadgen/status");
+    expect(data).toMatchObject({ state: "running", mode: "demo", run_id: expect.any(String), ends_at: expect.any(String) });
   });
 
   test("a test can still override a single route", async () => {

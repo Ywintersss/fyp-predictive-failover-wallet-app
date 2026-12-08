@@ -159,12 +159,15 @@ export const createHandlers = (db: MockDb, { scenario = () => "normal", slowMs =
       "*/api/loadgen/status",
       route("L1", () => {
         const now = Date.now();
-        const running = scenario() === "run-active";
+        const current = scenario();
+        const running = current === "run-active" || current === "demo-active";
         return HttpResponse.json<Schemas["LoadgenStatus"]>({
           state: running ? "running" : "idle",
           run_id: running ? "run-mock-001" : null,
           ends_at: running ? new Date(now + RUN_MS).toISOString() : null,
           checked_at: new Date(now).toISOString(),
+          // run-active sends no mode, like an older Load Generator, so it still freezes (D368).
+          ...(current === "demo-active" ? { mode: "demo" as const } : {}),
         });
       }),
     ),
