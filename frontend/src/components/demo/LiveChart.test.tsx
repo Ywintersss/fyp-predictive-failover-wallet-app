@@ -136,4 +136,41 @@ test("crowded markers fall back to numbered dots", () => {
   const dots = container.querySelectorAll("[data-dot]");
   expect(dots).toHaveLength(1);
   expect(dots[0]?.textContent).toMatch(/^[2-5]$/);
+  // No recorded run, so no recorded-markers note.
+  expect(screen.queryByText(/^Recorded run markers:/)).toBeNull();
+});
+
+test("crowded recorded markers become dots R1, R2 ... by time, listed in a note", () => {
+  const crowded = {
+    ...ghost,
+    milestones: [
+      { kind: "act", t_inj_s: 14.3 },
+      { kind: "primary_frozen", t_inj_s: 14.3 },
+      { kind: "promotion", t_inj_s: 14.3 },
+      { kind: "first_failed_write", t_inj_s: 14.3 },
+      { kind: "first_ack_after_promotion", t_inj_s: 14.3 },
+      { kind: "window_closed", t_inj_s: 83.041 },
+    ],
+  } satisfies typeof ghost;
+  const { container } = render(<LiveChart seconds={[]} milestones={[]} phase="idle" ghost={crowded} />);
+  const dots = [...container.querySelectorAll("[data-marker='recorded'] [data-dot]")];
+  expect(dots.map((d) => d.textContent)).toEqual(["R1", "R2"]);
+  const r1 = container.querySelector("[data-marker='recorded'][data-kind='first_failed_write']");
+  expect(r1?.querySelector("title")?.textContent).toBe("Recorded run: First fail, +14.3 s from the fault (R1)");
+  expect(screen.getByText("Recorded run markers: R1 First fail +14.3 s, R2 First ack +14.3 s.")).toBeInTheDocument();
+});
+
+test("the numbers table's caption and first column switch at the injection", () => {
+  const { rerender } = render(<LiveChart seconds={range(0, 5)} milestones={[ms("load_started", LOAD)]} phase="warming_up" ghost={null} />);
+  expect(screen.getByText("Transfers per second (0 is now)")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Seconds (0 is now)" })).toBeInTheDocument();
+  rerender(<LiveChart seconds={range(0, 5)} milestones={[ms("load_started", LOAD), ms("fault_injected", INJ)]} phase="observing" ghost={null} />);
+  expect(screen.getByText("Transfers per second, by second from the fault")).toBeInTheDocument();
+  expect(screen.getByRole("columnheader", { name: "Seconds from fault" })).toBeInTheDocument();
+  expect(screen.queryByText("Transfers per second (0 is now)")).toBeNull();
+});
+
+test("an empty numbers table says there is no traffic yet", () => {
+  render(<LiveChart seconds={[]} milestones={[]} phase="idle" ghost={null} />);
+  expect(screen.getByText("No traffic yet.")).toBeInTheDocument();
 });
