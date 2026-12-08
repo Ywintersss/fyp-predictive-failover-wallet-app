@@ -38,3 +38,17 @@ test("the target is never defined for the client bundle", () => {
   vi.stubEnv("WALLET_API_TARGET", "http://127.0.0.1:18080");
   expect(JSON.stringify(resolve("development").define)).not.toContain("WALLET_API_TARGET");
 });
+
+test("WALLET_DEMO_TARGET sends /api/demo to the control API, ahead of /api, and is never defined for the bundle", () => {
+  vi.stubEnv("WALLET_API_TARGET", "");
+  vi.stubEnv("WALLET_DEMO_TARGET", "http://127.0.0.1:8010");
+  const dev = resolve("development");
+  expect(Object.keys(dev.server?.proxy ?? {})).toEqual(["/api/demo", "/api"]);
+  expect(JSON.stringify(dev.define)).not.toContain("WALLET_DEMO_TARGET");
+});
+
+test("WALLET_DEMO_TARGET unset: only /api", () => {
+  vi.stubEnv("WALLET_API_TARGET", "");
+  vi.stubEnv("WALLET_DEMO_TARGET", "");
+  expect(Object.keys(resolve("development").server?.proxy ?? {})).toEqual(["/api"]);
+});
