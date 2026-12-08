@@ -10,9 +10,10 @@ import { createHandlers } from "../mocks/handlers";
 import type { Scenario } from "../mocks/scenarios";
 import { requestLog, resetRequestLog, server, testApiClient } from "../test/server";
 import { DemoIntervalsContext } from "./config";
-import { applyFeed, EMPTY_LIVE, useDemoStatus, useLiveFeed } from "./polls";
+import { applyFeed, EMPTY_LIVE } from "./polls";
 import { demoStatusFixture, liveFeedFixture, liveSecondFixture } from "./testFixtures";
 import type { DemoStatus, LiveFeed } from "./types";
+import { useDemoStatus, useLiveFeed } from "./useDemoQuery";
 
 const envelope = (code: string) => ({ error: { code, message: "m", retryable: false, request_id: "r" } });
 const X1 = (entry: string) => entry.startsWith("GET /api/demo/status");

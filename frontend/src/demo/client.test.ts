@@ -1,7 +1,7 @@
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { requestLog, server, testApiClient } from "../test/server";
-import { checkDemoKey, readDemoLive, readDemoStatus, sendDemoCommand } from "./client";
+import { checkDemoKey, readGhostRun, sendDemoCommand } from "./client";
 import { demoStatusFixture } from "./testFixtures";
 
 const KEY = "s3cret-demo-key";
@@ -17,8 +17,7 @@ const allHandlers = (seen: Record<string, string | null> = {}) => {
     seen[`${request.method} ${new URL(request.url).pathname}`] = request.headers.get("X-Demo-Key");
   };
   return [
-    http.get("*/api/demo/status", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture()))),
-    http.get("*/api/demo/live", ({ request }) => (note(request), HttpResponse.json(envelope("DEMO_NOT_RUNNING"), { status: 404 }))),
+    http.get("*/ghosts/:file", ({ request }) => (note(request), HttpResponse.json({}, { status: 404 }))),
     http.get("*/api/demo/auth", ({ request }) => (note(request), new HttpResponse(null, { status: 204 }))),
     http.post("*/api/demo/runs", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "preparing" }), { status: 202 }))),
     http.post("*/api/demo/runs/current/fault", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "fault_armed" }), { status: 202 }))),
@@ -27,19 +26,17 @@ const allHandlers = (seen: Record<string, string | null> = {}) => {
 };
 
 describe("the demo key travels only in the header, only on X3 to X6", () => {
-  test("X1 and X2 carry no key; X3 to X6 carry it; no URL holds it", async () => {
+  test("X3 to X6 carry it; X7 does not; no URL holds it", async () => {
     const seen: Record<string, string | null> = {};
     server.use(...allHandlers(seen));
     const api = testApiClient();
-    await readDemoStatus(api);
-    await readDemoLive(api, null).catch(() => undefined);
+    await readGhostRun(api, "reactive-slow-then-crash").catch(() => undefined);
     await checkDemoKey(api, KEY);
     await sendDemoCommand(api, { kind: "start", body: { arm: "proactive", scenario: "slow-then-crash" } }, KEY);
     await sendDemoCommand(api, { kind: "fault" }, KEY);
     await sendDemoCommand(api, { kind: "abort" }, KEY);
     expect(seen).toEqual({
-      "GET /api/demo/status": null,
-      "GET /api/demo/live": null,
+      "GET /ghosts/reactive-slow-then-crash.json": null,
       "GET /api/demo/auth": KEY,
       "POST /api/demo/runs": KEY,
       "POST /api/demo/runs/current/fault": KEY,
@@ -64,13 +61,11 @@ describe("the demo key travels only in the header, only on X3 to X6", () => {
   });
 });
 
-describe("readDemoLive", () => {
-  test("omits after_s when the page holds no second, then sends it", async () => {
-    server.use(http.get("*/api/demo/live", () => HttpResponse.json(envelope("DEMO_NOT_RUNNING"), { status: 404 })));
-    const api = testApiClient();
-    await readDemoLive(api, null).catch(() => undefined);
-    await readDemoLive(api, 41).catch(() => undefined);
-    expect(requestLog).toEqual(["GET /api/demo/live", "GET /api/demo/live?after_s=41"]);
+describe("readGhostRun (X7)", () => {
+  test("reads /ghosts/{id}.json once and throws on a failure", async () => {
+    server.use(http.get("*/ghosts/:file", () => HttpResponse.text("missing", { status: 404 })));
+    await expect(readGhostRun(testApiClient(), "proactive-slow-then-crash")).rejects.toThrow();
+    expect(requestLog).toEqual(["GET /ghosts/proactive-slow-then-crash.json"]);
   });
 });
 

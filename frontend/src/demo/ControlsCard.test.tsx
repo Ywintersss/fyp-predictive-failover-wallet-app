@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApiContext } from "../app/ApiContext";
+import type { RunStatus } from "../app/runStatus";
 import { ToastProvider } from "../components/feedback/Toast";
 import { requestLog, server, testApiClient } from "../test/server";
 import { ControlsCard, type ControlsCardProps } from "./ControlsCard";
@@ -9,6 +10,24 @@ import { DEMO_KEY_STORAGE, saveDemoKey } from "./keyStore";
 import { demoStatusFixture, milestoneFixture } from "./testFixtures";
 
 const KEY = "the-demo-key-123";
+
+// The card reads the freeze itself (CC-054). Outside AppProviders nothing is frozen; these
+// tests set L1's answer directly.
+const run = vi.hoisted(() => ({ known: true, running: false }));
+vi.mock("../app/runStatus", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../app/runStatus")>();
+  const status = (): RunStatus => ({ known: run.known, running: run.running, reachable: true, runId: null, endsAt: null, checkedAt: null });
+  return {
+    ...actual,
+    useRunStatus: status,
+    useFrozen: () => !run.known || run.running,
+    useFreezeReason: () => (run.running ? actual.RUN_LOCK_REASON : run.known ? null : "Checking for an experiment run."),
+  };
+});
+afterEach(() => {
+  run.known = true;
+  run.running = false;
+});
 const envelope = (code: string, message = "why") => ({ error: { code, message, retryable: false, request_id: "r-7" } });
 const POSTS = (entry: string) => entry.startsWith("POST ");
 
@@ -17,7 +36,7 @@ const renderCard = (props: Partial<ControlsCardProps> = {}) => {
   const view = render(
     <ApiContext.Provider value={testApiClient(100)}>
       <ToastProvider>
-        <ControlsCard status={demoStatusFixture()} connection="ok" frozenReason={null} onStatus={onStatus} nowMs={Date.now()} {...props} />
+        <ControlsCard status={demoStatusFixture()} connection="ok" onStatus={onStatus} nowMs={Date.now()} {...props} />
       </ToastProvider>
     </ApiContext.Provider>,
   );
@@ -169,17 +188,20 @@ describe("scenario and arm", () => {
 
   test("an evaluation run disables Start with its line", () => {
     saveDemoKey(KEY);
-    renderCard({ frozenReason: "An evaluation run is in progress." });
+    run.running = true;
+    renderCard();
     expect(button("Start")).toBeDisabled();
     expect(screen.getAllByText("An evaluation run is in progress.").length).toBeGreaterThanOrEqual(1);
   });
 
-  test("during the read freeze Check key sends nothing", () => {
-    renderCard({ frozenReason: "Paused while an experiment run is in progress." });
+  test("before L1 answers, Check key sends nothing and says why", () => {
+    run.known = false;
+    renderCard();
     fireEvent.change(screen.getByLabelText("Demo key"), { target: { value: KEY } });
     expect(button("Check key")).toBeDisabled();
     fireEvent.submit(screen.getByLabelText("Demo key").closest("form") as HTMLFormElement);
     expect(requestLog).toEqual([]);
+    expect(screen.getAllByText("Checking for an experiment run.").length).toBeGreaterThanOrEqual(1);
   });
 });
 

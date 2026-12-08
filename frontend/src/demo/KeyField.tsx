@@ -1,6 +1,7 @@
 import { CircleCheck, Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useApi } from "../app/ApiContext";
+import { useFrozen } from "../app/runStatus";
 import { Button } from "../components/actions/Button";
 import { IconButton } from "../components/actions/IconButton";
 import { Field } from "../components/forms/Field";
@@ -23,6 +24,8 @@ const MESSAGES: Record<Exclude<KeyCheckResult, "accepted">, string> = {
 export const KeyField = ({ disabledReason }: { disabledReason: string | null }) => {
   const api = useApi();
   const storedKey = useDemoKey();
+  // X3 is a request like any other: the read freeze stops it (SCREENS 1.6 item 1).
+  const frozen = useFrozen();
   const [value, setValue] = useState("");
   const [visible, setVisible] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -31,8 +34,7 @@ export const KeyField = ({ disabledReason }: { disabledReason: string | null }) 
   const check = async (event: FormEvent) => {
     event.preventDefault();
     const key = value.trim();
-    // X3 is a request like any other: the read freeze stops it (SCREENS 1.6 item 1).
-    if (key === "" || checking || disabledReason !== null) return;
+    if (key === "" || checking || frozen || disabledReason !== null) return;
     setChecking(true);
     setError(null);
     try {

@@ -1,24 +1,20 @@
 import { classify, isErrorEnvelope, logRequest, type ApiClient, type ErrorCode, type ErrorKind, type RawResult, type RequestDebug } from "../lib/api";
 import { runRead } from "../lib/reads";
 import { alertFor, type DemoAlert } from "./alerts";
-import type { DemoStartRequest, DemoStatus, LiveFeed } from "./types";
+import type { DemoStartRequest, DemoStatus, GhostRun } from "./types";
 
 /**
- * Client for the demo routes X1 to X6 (SCREENS 1.1). It reuses the app's one openapi-fetch
+ * Client for the demo routes X3 to X7 (SCREENS 1.1). X1 and X2 are not here: they live only in
+ * useDemoQuery.ts, the one place allowed to read during the freeze (SCREENS 1.6). Everything here
+ * is stopped by the freeze in the file that calls it. It reuses the app's one openapi-fetch
  * client, so the 5 s timeout and the no-retry rule apply unchanged (SCREENS 1.4 item 5).
- * Critical: the key goes only into the X-Demo-Key header of X3 to X6. It is never part of a
- * path, a debug record or a log line (SCREENS 1.4 item 6).
+ * Critical: the key goes only into the X-Demo-Key header of X3 to X6, passed per call (there is
+ * no middleware). It is never part of a path, a debug record or a log line (SCREENS 1.4 item 6).
  */
 
-/** X1: the run status. Throws ReadError on any failure. */
-export const readDemoStatus = (api: ApiClient): Promise<DemoStatus> =>
-  runRead({ method: "GET", path: "/api/demo/status" }, () => api.GET("/api/demo/status"));
-
-/** X2: the live feed. after_s is omitted while the page holds no second (SCREENS 1.5). */
-export const readDemoLive = (api: ApiClient, afterS: number | null): Promise<LiveFeed> =>
-  afterS === null
-    ? runRead({ method: "GET", path: "/api/demo/live" }, () => api.GET("/api/demo/live"))
-    : runRead({ method: "GET", path: `/api/demo/live?after_s=${afterS}` }, () => api.GET("/api/demo/live", { params: { query: { after_s: afterS } } }));
+/** X7: one recorded evaluation run. Throws ReadError on any failure. */
+export const readGhostRun = (api: ApiClient, ghostId: string): Promise<GhostRun> =>
+  runRead({ method: "GET", path: `/ghosts/${ghostId}.json` }, () => api.GET("/ghosts/{ghost_id}.json", { params: { path: { ghost_id: ghostId } } }));
 
 const keyHeader = (key: string) => ({ header: { "X-Demo-Key": key } });
 
