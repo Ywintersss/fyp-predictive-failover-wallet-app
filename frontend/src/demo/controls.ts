@@ -1,6 +1,6 @@
 import { faultPressedThisRun } from "./phases";
 import type { DemoConnection } from "./polls";
-import type { DemoPhase, DemoStatus } from "./types";
+import type { DemoArm, DemoPhase, DemoScenario, DemoStatus } from "./types";
 
 export const REASON = {
   noKey: "Enter the demo key to use the controls.",
@@ -15,6 +15,21 @@ export const REASON = {
   lostContact: "Lost contact with the control API.",
   connecting: "Connecting to the control API.",
 } as const;
+
+/** This browser's scenario and arm for the next Start. */
+export type RunChoice = { scenario: DemoScenario; arm: DemoArm };
+
+export const DEFAULT_CHOICE: RunChoice = { scenario: "slow-then-crash", arm: "proactive" };
+
+/**
+ * The scenario and arm the page shows. From Start until idle that is X1's run, not this
+ * browser's choice, so every viewer sees the same run (SCREENS 4.10 item 2); the live chart
+ * picks its recorded run from the same pair.
+ */
+export const shownChoice = (status: DemoStatus | null, connection: DemoConnection, choice: RunChoice): RunChoice => {
+  const idle = status?.phase === "idle" && connection === "ok";
+  return { scenario: !idle && status?.scenario ? status.scenario : choice.scenario, arm: !idle && status?.arm ? status.arm : choice.arm };
+};
 
 export type ButtonState = { enabled: boolean; reason: string | null };
 export type ControlStates = { start: ButtonState; inject: ButtonState; abort: ButtonState };

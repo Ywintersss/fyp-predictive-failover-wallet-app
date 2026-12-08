@@ -5,6 +5,8 @@ import { ApiContext } from "../app/ApiContext";
 import type { RunStatus } from "../app/runStatus";
 import { ToastProvider } from "../components/feedback/Toast";
 import { requestLog, server, testApiClient } from "../test/server";
+import { useState } from "react";
+import { DEFAULT_CHOICE, type RunChoice } from "./controls";
 import { ControlsCard, type ControlsCardProps } from "./ControlsCard";
 import { DEMO_KEY_STORAGE, saveDemoKey } from "./keyStore";
 import { demoStatusFixture, milestoneFixture } from "./testFixtures";
@@ -31,12 +33,18 @@ afterEach(() => {
 const envelope = (code: string, message = "why") => ({ error: { code, message, retryable: false, request_id: "r-7" } });
 const POSTS = (entry: string) => entry.startsWith("POST ");
 
-const renderCard = (props: Partial<ControlsCardProps> = {}) => {
+/** The page holds the choice; this stands in for it. */
+const Harness = (props: Omit<ControlsCardProps, "choice" | "onChoice">) => {
+  const [choice, setChoice] = useState<RunChoice>(DEFAULT_CHOICE);
+  return <ControlsCard {...props} choice={choice} onChoice={setChoice} />;
+};
+
+const renderCard = (props: Partial<Omit<ControlsCardProps, "choice" | "onChoice">> = {}) => {
   const onStatus = vi.fn();
   const view = render(
     <ApiContext.Provider value={testApiClient(100)}>
       <ToastProvider>
-        <ControlsCard status={demoStatusFixture()} connection="ok" onStatus={onStatus} nowMs={Date.now()} {...props} />
+        <Harness status={demoStatusFixture()} connection="ok" onStatus={onStatus} nowMs={Date.now()} {...props} />
       </ToastProvider>
     </ApiContext.Provider>,
   );

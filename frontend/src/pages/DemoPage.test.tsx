@@ -5,9 +5,11 @@ import { RouterProvider } from "react-router/dom";
 import { describe, expect, test } from "vitest";
 import { AppProviders } from "../app/AppProviders";
 import { DemoIntervalsContext } from "../demo/config";
-import { demoStatusFixture, liveFeedFixture, liveSecondFixture } from "../demo/testFixtures";
+import { GHOST_IDS, loadGhost } from "../components/demo/testGhosts";
+import { DEMO_ACCOUNTS } from "../demo/accounts";
+import { demoStatusFixture, liveFeedFixture, liveSecondFixture, milestoneFixture, reportFixture } from "../demo/testFixtures";
 import { createMockDb } from "../mocks/db";
-import { createDemoHandlers, DEMO_MOCK_KEY, DEMO_MOCK_TIMING as T } from "../mocks/demoHandlers";
+import { createDemoHandlers, createGhostHandlers, DEMO_MOCK_KEY, DEMO_MOCK_TIMING as T } from "../mocks/demoHandlers";
 import { createHandlers } from "../mocks/handlers";
 import { routes } from "../routes";
 import { renderApp } from "../test/renderApp";
@@ -152,5 +154,114 @@ describe("during an evaluation run (run-active)", () => {
     );
     // From the first render on: the shell's account, balance and notification reads never left.
     expect(requestLog.filter((entry) => !X1(entry) && !X2(entry) && !L1(entry))).toEqual([]);
+  });
+});
+
+/** X7 from the committed files, as Vite serves them from public/ghosts/. */
+const ghosts = createGhostHandlers((id) => ((GHOST_IDS as readonly string[]).includes(id) ? loadGhost(id as (typeof GHOST_IDS)[number]) : null));
+const GHOSTS = (entry: string) => entry.startsWith("GET /ghosts/");
+const notRunning = () => HttpResponse.json({ error: { code: "DEMO_NOT_RUNNING", message: "m", retryable: false, request_id: "r" } }, { status: 404 });
+
+describe("the live chart card", () => {
+  test("Compare with: the other arm by default, then the same arm; each ghost is read once", async () => {
+    renderApp({ path: "/demo", overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(demoStatusFixture()))] });
+    expect(screen.getByRole("heading", { level: 2, name: "Transfers per second" })).toBeInTheDocument();
+    const compare = screen.getByLabelText("Compare with");
+    expect(compare).toHaveValue("other");
+    expect(within(compare).getByRole("option", { name: "Reactive, recorded run (other arm)" })).toBeInTheDocument();
+    await waitFor(() => expect(requestLog.filter(GHOSTS)).toEqual(["GET /ghosts/slow-then-crash-reactive.json"]));
+    fireEvent.change(compare, { target: { value: "same" } });
+    await waitFor(() => expect(requestLog.filter(GHOSTS)).toContain("GET /ghosts/slow-then-crash-proactive.json"));
+    fireEvent.change(compare, { target: { value: "other" } });
+    fireEvent.change(compare, { target: { value: "same" } });
+    // Switching back reads the cache; the static files are never asked for twice.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(requestLog.filter(GHOSTS)).toEqual(["GET /ghosts/slow-then-crash-reactive.json", "GET /ghosts/slow-then-crash-proactive.json"]);
+  });
+
+  test("before Start the recorded run follows this browser's scenario; during a run, X1's", async () => {
+    let status = demoStatusFixture();
+    renderApp({
+      path: "/demo",
+      overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(status)), http.get("*/api/demo/live", notRunning)],
+    });
+    await screen.findByText("No run in progress");
+    fireEvent.click(screen.getByRole("radio", { name: "Slow, then recovers" }));
+    await waitFor(() => expect(requestLog.filter(GHOSTS)).toContain("GET /ghosts/slow-recovers-reactive.json"));
+    status = demoStatusFixture({ phase: "preparing", scenario: "slow-then-crash", arm: "reactive" });
+    await waitFor(() => expect(requestLog.filter(GHOSTS)).toContain("GET /ghosts/slow-then-crash-proactive.json"), { timeout: 3000 });
+    expect(screen.getByLabelText("Compare with")).toHaveTextContent("Proactive, recorded run (other arm)");
+  });
+
+  test("a recorded run that cannot be loaded says so, without the wallet's banner", async () => {
+    renderApp({
+      path: "/demo",
+      overrides: [http.get("*/ghosts/:file", () => new HttpResponse("missing", { status: 404 })), http.get("*/api/demo/status", () => HttpResponse.json(demoStatusFixture()))],
+    });
+    expect(await screen.findByText("The recorded run could not be loaded. Reload the page to try again.")).toBeInTheDocument();
+    expect(screen.queryByText(WALLET_LOST)).toBeNull();
+  });
+});
+
+describe("the report's evaluation columns", () => {
+  test("both arms' recorded runs fill their columns from the ghost files", async () => {
+    const status = demoStatusFixture({ phase: "idle", run_id: "r-20261208T100000Z-ab12", end_reason: "completed", report: reportFixture() });
+    renderApp({ path: "/demo", overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(status))] });
+    const row = (await screen.findByRole("cell", { name: "Time to recovery" })).closest("tr") as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent("2.760 s, mean, n 3"));
+    expect(row).toHaveTextContent("Recorded run a87c: 3.085 s");
+    expect(row).toHaveTextContent("19.460 s, mean, n 5");
+    expect(row).toHaveTextContent("Recorded run 038d: 19.277 s");
+  });
+});
+
+describe("recent requests", () => {
+  test("X2's samples for X1's run, newest first, in the Latest 20 table", async () => {
+    const samples = [
+      { t_s: 12, op: "transfer" as const, outcome: "timeout" as const, latency_ms: 2000 },
+      { t_s: 11, op: "balance_read" as const, outcome: "ack" as const, latency_ms: 8.4 },
+    ];
+    renderApp({
+      path: "/demo",
+      overrides: [
+        ...ghosts,
+        http.get("*/api/demo/status", () =>
+          HttpResponse.json(demoStatusFixture({ phase: "warming_up", run_id: "r-1", milestones: [milestoneFixture("load_started", "2026-12-08T10:00:00.000Z")] })),
+        ),
+        http.get("*/api/demo/live", () => HttpResponse.json(liveFeedFixture("r-1", [liveSecondFixture(11), liveSecondFixture(12)], { samples }))),
+      ],
+    });
+    expect(screen.getByRole("heading", { level: 2, name: "Recent requests" })).toBeInTheDocument();
+    const table = screen.getByRole("table", { name: "Latest 20 requests from the Load Generator" });
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(3), { timeout: 3000 });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Timed out");
+    expect(rows[1]).toHaveTextContent("Balance read");
+  });
+
+  test("in preparing (run_id null) the last run's samples are not shown", async () => {
+    let status = demoStatusFixture({ phase: "reporting", run_id: "r-1" });
+    renderApp({
+      path: "/demo",
+      overrides: [
+        ...ghosts,
+        http.get("*/api/demo/status", () => HttpResponse.json(status)),
+        http.get("*/api/demo/live", () => HttpResponse.json(liveFeedFixture("r-1", [liveSecondFixture(3)], { samples: [{ t_s: 3, op: "transfer", outcome: "ack", latency_ms: 5 }] }))),
+      ],
+    });
+    const table = screen.getByRole("table", { name: "Latest 20 requests from the Load Generator" });
+    await waitFor(() => expect(within(table).getByText("Acknowledged")).toBeInTheDocument(), { timeout: 3000 });
+    status = demoStatusFixture({ phase: "preparing", run_id: null });
+    await waitFor(() => expect(within(table).queryByText("Acknowledged")).toBeNull(), { timeout: 3000 });
+    expect(within(table).getByText("No requests yet.")).toBeInTheDocument();
+  });
+});
+
+describe("the lane on the page", () => {
+  test("Your transfers offers Account 998, 999 and 1000 from demo/accounts.ts", async () => {
+    renderApp({ path: "/demo", activeAccountId: null, overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(demoStatusFixture()))] });
+    const from = await screen.findByLabelText("Your account");
+    expect(within(from).getAllByRole("option").map((option) => option.textContent)).toEqual(DEMO_ACCOUNTS.map((account) => account.label));
+    expect(within(screen.getByLabelText("Send to")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Account 999", "Account 1000"]);
   });
 });

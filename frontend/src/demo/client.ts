@@ -16,6 +16,17 @@ import type { DemoStartRequest, DemoStatus, GhostRun } from "./types";
 export const readGhostRun = (api: ApiClient, ghostId: string): Promise<GhostRun> =>
   runRead({ method: "GET", path: `/ghosts/${ghostId}.json` }, () => api.GET("/ghosts/{ghost_id}.json", { params: { path: { ghost_id: ghostId } } }));
 
+/**
+ * X7 as query options for useWalletQuery, so the read freeze stops it like any wallet read
+ * (SCREENS 1.6) and its failure stays out of the connection-lost banner (it is a static file,
+ * not the wallet API). The request line stays here, in the client.
+ */
+export const ghostQuery = (api: ApiClient, ghostId: string) => ({
+  queryKey: ["demo", "ghost", ghostId] as const,
+  queryFn: () => readGhostRun(api, ghostId),
+  meta: { tracksConnection: false },
+});
+
 const keyHeader = (key: string) => ({ header: { "X-Demo-Key": key } });
 
 type FetchResult = { data?: unknown; error?: unknown; response: Response };

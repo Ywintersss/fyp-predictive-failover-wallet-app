@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse, type HttpHandler } from "msw";
-import type { DemoArm, DemoEndReason, DemoPhase, DemoReport, DemoScenario, DemoStatus, LiveFeed, LiveSample, LiveSecond, Milestone, MilestoneKind } from "../demo/types";
+import type { DemoArm, DemoEndReason, DemoPhase, DemoReport, DemoScenario, DemoStatus, GhostRun, LiveFeed, LiveSample, LiveSecond, Milestone, MilestoneKind } from "../demo/types";
 import { errorBody, SLOW_MS } from "./handlers";
 import type { Scenario } from "./scenarios";
 
@@ -202,6 +202,19 @@ const totalsOf = (seconds: LiveSecond[]): LiveSecond => {
 
 const runIdFor = (startMs: number, counter: number): string =>
   `r-${iso(startMs).replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}-d${counter.toString(16).padStart(3, "0")}`;
+
+/**
+ * X7 for tests, which have no Vite to serve public/ghosts/. The browser worker does not
+ * register this: there the request bypasses MSW and Vite serves the committed file. A ghost
+ * the loader does not know answers 404, as a missing static file would.
+ */
+export const createGhostHandlers = (load: (ghostId: string) => GhostRun | null): HttpHandler[] => [
+  http.get("*/ghosts/:file", ({ params }) => {
+    const file = String(params.file);
+    const ghost = file.endsWith(".json") ? load(file.slice(0, -".json".length)) : null;
+    return ghost ? HttpResponse.json(ghost) : new HttpResponse("Not found", { status: 404 });
+  }),
+];
 
 export type DemoHandlerOptions = { scenario?: () => Scenario; now?: () => number; slowMs?: number };
 

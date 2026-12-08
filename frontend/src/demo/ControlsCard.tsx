@@ -10,7 +10,7 @@ import { SegmentedControl } from "../components/forms/SegmentedControl";
 import type { RequestDebug } from "../lib/api";
 import { NO_ANSWER, type DemoAlert } from "./alerts";
 import { sendDemoCommand, type DemoCommand } from "./client";
-import { controlState, countdownLine, REASON } from "./controls";
+import { controlState, countdownLine, REASON, shownChoice, type RunChoice } from "./controls";
 import { forgetDemoKey, useDemoKey } from "./keyStore";
 import { KeyField } from "./KeyField";
 import { isApplyingFault } from "./phases";
@@ -35,6 +35,9 @@ const ARM_OPTIONS = [
 export type ControlsCardProps = {
   status: DemoStatus | null;
   connection: DemoConnection;
+  /** This browser's scenario and arm, held by the page so the live chart can follow them. */
+  choice: RunChoice;
+  onChoice: (choice: RunChoice) => void;
   /** A 202 DemoStatus, shown at once until the next X1 poll replaces it (D377). */
   onStatus: (status: DemoStatus) => void;
   nowMs: number;
@@ -43,7 +46,7 @@ export type ControlsCardProps = {
 type Failure = { alert: DemoAlert; debug: RequestDebug | null };
 
 /** SCREENS 4.10 item 2: key, scenario, arm, and Start, Inject fault and Abort. */
-export const ControlsCard = ({ status, connection, onStatus, nowMs }: ControlsCardProps) => {
+export const ControlsCard = ({ status, connection, choice, onChoice, onStatus, nowMs }: ControlsCardProps) => {
   const api = useApi();
   // X3 to X6 stop during the read freeze (SCREENS 1.6); an evaluation run says so in SCREENS 4.10's words.
   const { running } = useRunStatus();
@@ -51,8 +54,6 @@ export const ControlsCard = ({ status, connection, onStatus, nowMs }: ControlsCa
   const frozenReason = running ? REASON.evaluation : freezeReason;
   const key = useDemoKey();
   const titleId = useId();
-  const [scenario, setScenario] = useState<DemoScenario>("slow-then-crash");
-  const [arm, setArm] = useState<DemoArm>("proactive");
   const [pending, setPending] = useState<DemoCommand["kind"] | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [confirmAbort, setConfirmAbort] = useState(false);
@@ -62,8 +63,7 @@ export const ControlsCard = ({ status, connection, onStatus, nowMs }: ControlsCa
   const states = controlState({ status, connection, keyAccepted: key !== null, frozenReason });
   // From Start until idle, the controls show X1's run, not this browser's choice (SCREENS 4.10).
   const idle = status?.phase === "idle" && connection === "ok";
-  const shownScenario = !idle && status?.scenario ? status.scenario : scenario;
-  const shownArm = !idle && status?.arm ? status.arm : arm;
+  const { scenario: shownScenario, arm: shownArm } = shownChoice(status, connection, choice);
   const countdown = countdownLine(status, nowMs);
   const applying = isApplyingFault(status);
 
@@ -100,12 +100,12 @@ export const ControlsCard = ({ status, connection, onStatus, nowMs }: ControlsCa
         <legend className="sr-only">Run settings</legend>
         <div className="flex flex-col gap-xs">
           <span className="text-label-md text-fg">Scenario</span>
-          <SegmentedControl legend="Scenario" name="demo-scenario" options={SCENARIO_OPTIONS} value={shownScenario} onChange={setScenario} />
+          <SegmentedControl legend="Scenario" name="demo-scenario" options={SCENARIO_OPTIONS} value={shownScenario} onChange={(scenario) => onChoice({ ...choice, scenario })} />
           <p className="text-body-sm text-fg-muted">{SCENARIO_HELP[shownScenario]}</p>
         </div>
         <div className="flex flex-col gap-xs">
           <span className="text-label-md text-fg">Arm</span>
-          <SegmentedControl legend="Arm" name="demo-arm" options={ARM_OPTIONS} value={shownArm} onChange={setArm} />
+          <SegmentedControl legend="Arm" name="demo-arm" options={ARM_OPTIONS} value={shownArm} onChange={(arm) => onChoice({ ...choice, arm })} />
         </div>
       </fieldset>
       <div className="flex flex-wrap items-start gap-md">
@@ -114,7 +114,7 @@ export const ControlsCard = ({ status, connection, onStatus, nowMs }: ControlsCa
           disabled={!states.start.enabled}
           disabledReason={states.start.reason ?? undefined}
           loading={pending === "start"}
-          onClick={() => void run({ kind: "start", body: { arm, scenario } })}
+          onClick={() => void run({ kind: "start", body: { arm: choice.arm, scenario: choice.scenario } })}
         >
           Start
         </Button>
