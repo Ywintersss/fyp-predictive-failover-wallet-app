@@ -1,9 +1,16 @@
+import { useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { delay, http, HttpResponse, type HttpHandler } from "msw";
+import { createMemoryRouter } from "react-router";
+import { RouterProvider } from "react-router/dom";
 import { describe, expect, test } from "vitest";
-import { errorBody } from "../mocks/handlers";
+import { createMockDb } from "../mocks/db";
+import { FIXTURE_IDS } from "../mocks/fixtures";
+import { createHandlers, errorBody } from "../mocks/handlers";
+import { routes } from "../routes";
 import { renderApp } from "../test/renderApp";
-import { resetRequestLog, server, testApiClient } from "../test/server";
+import { requestLog, resetRequestLog, server, testApiClient } from "../test/server";
+import { ACTIVE_ACCOUNT_KEY } from "./activeAccount";
 import { AppProviders } from "./AppProviders";
 import { useFrozen, useRunStatus } from "./runStatus";
 
@@ -148,6 +155,39 @@ test("a switch from a demo run to an evaluation run freezes at the next L1 answe
   resetRequestLog();
   await sleep(200);
   expect(requests.filter((entry) => entry !== L1)).toEqual([]);
+});
+
+/** Stand-in for B2's useDemoQuery: plain useQuery polls of X1 and X2, outside useWalletQuery. */
+const DemoPollsStandIn = () => {
+  const client = testApiClient(200);
+  const options = { refetchInterval: 50, meta: { tracksConnection: false } } as const;
+  useQuery({ queryKey: ["x1"], queryFn: async () => (await client.GET("/api/demo/status")).response.status, ...options });
+  useQuery({ queryKey: ["x2"], queryFn: async () => (await client.GET("/api/demo/live")).response.status, ...options });
+  return null;
+};
+
+// Proves the shell side only: under run-active, X1 and X2 polls outside useWalletQuery go out and
+// no wallet read does. B2 repeats it against the real useDemoQuery.
+test("shell side only: while an evaluation run freezes the wallet, X1 and X2 still go out and no wallet read does", async () => {
+  server.use(
+    http.get("*/api/demo/status", () => HttpResponse.json({})),
+    http.get("*/api/demo/live", () => HttpResponse.json({})),
+    ...createHandlers(createMockDb(), { scenario: () => "run-active" }),
+  );
+  window.localStorage.setItem(ACTIVE_ACCOUNT_KEY, FIXTURE_IDS.aisyah);
+  render(
+    <AppProviders client={testApiClient(200)} intervals={{ runStatusMs: 50, unreadMs: 50, statusMs: 50 }}>
+      <RouterProvider router={createMemoryRouter(routes, { initialEntries: ["/"] })} />
+      <DemoPollsStandIn />
+    </AppProviders>,
+  );
+  expect(await screen.findByText(RUN_BANNER)).toBeInTheDocument();
+  await sleep(300);
+  const x1 = requestLog.filter((entry) => entry === "GET /api/demo/status").length;
+  const x2 = requestLog.filter((entry) => entry === "GET /api/demo/live").length;
+  expect(x1).toBeGreaterThanOrEqual(3);
+  expect(x2).toBeGreaterThanOrEqual(3);
+  expect(requestLog.filter((entry) => entry !== L1 && !entry.startsWith("GET /api/demo/"))).toEqual([]);
 });
 
 test("when the run ends the banner clears and each read on screen refetches exactly once", async () => {
