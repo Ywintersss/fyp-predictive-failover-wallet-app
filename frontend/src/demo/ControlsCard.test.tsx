@@ -16,7 +16,7 @@ const KEY = "the-demo-key-123";
 const run = vi.hoisted(() => ({ known: true, running: false }));
 vi.mock("../app/runStatus", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../app/runStatus")>();
-  const status = (): RunStatus => ({ known: run.known, running: run.running, reachable: true, runId: null, endsAt: null, checkedAt: null });
+  const status = (): RunStatus => ({ known: run.known, running: run.running, demoRunning: false, reachable: true, runId: null, endsAt: null, checkedAt: null });
   return {
     ...actual,
     useRunStatus: status,
