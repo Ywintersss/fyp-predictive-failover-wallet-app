@@ -62,7 +62,7 @@ Types come from the generated OpenAPI file at `src/api/schema.d.ts`. Nobody writ
 3. Transfer and top-up IDs are UUIDv4 values from `crypto.randomUUID()`.
 4. The API client is `openapi-fetch`, created once and typed from `schema.d.ts`.
 5. The demo routes follow items 1 and 2: the same 5 second timeout and no automatic retry. A timed-out X4, X5 or X6 may still have reached the server, so the console never repeats it by itself; X1 shows what happened.
-6. The demo key travels only in the `X-Demo-Key` header and only on X3 to X6. It never goes in a URL, a log line or the debug block (the block shows `X-Demo-Key: [redacted]`).
+6. The demo key travels only in the `X-Demo-Key` header and only on X3 to X6. It never goes in a URL, a log line or the debug block.
 
 ### 1.5 Polling
 
@@ -386,7 +386,7 @@ X1 and X2 failures never raise the connection-lost banner. They reach a differen
 
    | Button | Enabled when | Reason line when disabled |
    |---|---|---|
-   | Start | phase `idle`, key accepted, no evaluation run | "Enter the demo key to use the controls." / "A run is in progress." / "The cluster is blocked. See the alert above." / "An evaluation run is in progress." |
+   | Start | phase `idle`, key accepted, no evaluation run | "Enter the demo key to use the controls." / "A run is in progress." / "The cluster is blocked. See the alert below." / "An evaluation run is in progress." |
    | Inject fault | X1 `fault_enabled`, key accepted | "Inject fault opens after warm-up." (before `fault_armed`) / "The fault has been injected." (after) |
    | Abort | phase `preparing` to `reporting`, key accepted | "Nothing to abort." / "The cluster is resetting." |
 
@@ -417,7 +417,7 @@ X1 and X2 failures never raise the connection-lost banner. They reach a differen
    | `reporting` | Reporting | Stopping the load and reading the results |
    | `resetting` | Resetting | Restoring the cluster for the next run. About 2 min |
 
-   - `idle` shows every step as not started, with "No run in progress", or with the last run's end reason (DESIGN 10.8 chips) and X1's message.
+   - `idle` shows every step as not started, with "No run in progress", or with the last run's end reason (DESIGN 10.8 chips). X1's message follows the chip unless the end reason is `completed`: after a completed run the message describes the reset, not the run, and the report card says how the run went.
    - `blocked` shows the danger alert from the table above in place of the list, with "The console checks again every 30 s."
    - Phase changes are announced through a polite live region: "Phase: Fault on".
    - **Milestones** sit under the steps as a list, sorted by time, not by arrival: label, local time, and seconds from injection (`+12.4 s`, `-3.0 s`, or blank until the injection is known). This list is also the chart's text alternative for the markers.
