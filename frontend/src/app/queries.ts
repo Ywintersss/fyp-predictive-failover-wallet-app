@@ -9,6 +9,7 @@ export type ServiceName = components["schemas"]["ServiceName"];
 /** Query keys share a prefix per account, so one invalidation refreshes every read of it. */
 export const queryKeys = {
   accounts: () => ["accounts"] as const,
+  accountSearch: (q: string) => ["accounts", "search", q] as const,
   account: (id: string) => ["account", id] as const,
   unread: (accountId: string) => ["notifications", accountId, "unread"] as const,
   loadgen: () => ["loadgen"] as const,
@@ -29,6 +30,12 @@ export const readAccount = (api: ApiClient, id: string): Promise<Account> =>
 /** Q1: the first 50 accounts, for the picker (SCREENS.md 1.8). */
 export const readAccounts = (api: ApiClient) =>
   runRead({ method: "GET", path: "/api/query/accounts?limit=50" }, () => api.GET("/api/query/accounts", { params: { query: { limit: 50 } } }));
+
+/** Q1 with q: up to 50 accounts whose name contains q, ignoring case (Find account). */
+export const readAccountSearch = (api: ApiClient, q: string) =>
+  runRead({ method: "GET", path: `/api/query/accounts?limit=50&q=${encodeURIComponent(q)}` }, () =>
+    api.GET("/api/query/accounts", { params: { query: { limit: 50, q } } }),
+  );
 
 /** N2 with limit 1: only unread_count is used (G3). */
 export const readUnreadCount = async (api: ApiClient, accountId: string): Promise<number> => {

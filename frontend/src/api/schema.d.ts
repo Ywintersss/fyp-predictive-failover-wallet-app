@@ -233,7 +233,7 @@ export interface paths {
         };
         /**
          * List Accounts
-         * @description Q1. List accounts for the picker.
+         * @description Q1. List accounts for the picker. With q, only accounts whose owner_name contains q, ignoring case. q is plain text: % and _ are not wildcards.
          */
         get: operations["list_accounts_api_query_accounts_get"];
         put?: never;
@@ -1860,6 +1860,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string | null;
+                q?: string | null;
             };
             header?: never;
             path?: never;

@@ -92,6 +92,30 @@ test("Find account matches a name, ignoring case", async () => {
   await waitFor(() => expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.ravi));
 });
 
+test("Find account searches names on the server with Q1 q, not only the loaded accounts", async () => {
+  // Only a request that carries q=zara can find this name: no loaded account has it.
+  const search = http.get("*/api/query/accounts", ({ request }) =>
+    new URL(request.url).searchParams.get("q") === "zara"
+      ? HttpResponse.json({ items: [{ id: FIXTURE_IDS.hana, owner_name: "Zara Beyond Fifty", currency: "MYR" }], next_cursor: null })
+      : undefined,
+  );
+  renderApp({ overrides: [search] });
+  await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.change(screen.getByLabelText("Name or account ID"), { target: { value: "zara" } });
+  fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
+  await waitFor(() => expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.hana));
+});
+
+test("Find account says so when the name search fails", async () => {
+  renderApp({ overrides: [http.get("*/api/query/accounts", ({ request }) => (new URL(request.url).searchParams.has("q") ? unavailable() : undefined))] });
+  await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.change(screen.getByLabelText("Name or account ID"), { target: { value: "ravi" } });
+  fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
+  expect(await screen.findByText("Can't search right now. Try again in a moment.")).toBeInTheDocument();
+});
+
 test("Find account lists every name match to pick from when more than one matches", async () => {
   renderApp();
   await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });

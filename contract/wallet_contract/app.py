@@ -176,11 +176,16 @@ ACCOUNT_READ_ERRORS = {404: [E.ACCOUNT_NOT_FOUND], **READ_ERRORS}
 @query.get(
     "/accounts",
     response_model=AccountSummaryPage,
-    description="Q1. List accounts for the picker.",
+    description=(
+        "Q1. List accounts for the picker. With q, only accounts whose owner_name contains q,"
+        " ignoring case. q is plain text: % and _ are not wildcards."
+    ),
     responses=error_responses(READ_ERRORS),
 )
 async def list_accounts(
-    limit: Annotated[int, Query(ge=1, le=50)] = 50, cursor: str | None = None
+    limit: Annotated[int, Query(ge=1, le=50)] = 50,
+    cursor: str | None = None,
+    q: Annotated[str | None, Query(min_length=1, max_length=100)] = None,
 ) -> JSONResponse:
     return not_implemented()
 

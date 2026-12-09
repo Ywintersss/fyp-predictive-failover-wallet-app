@@ -85,6 +85,14 @@ describe("top-ups and accounts", () => {
 });
 
 describe("queries", () => {
+  test("Q1 with q keeps accounts whose name contains q, ignoring case, with % as plain text", () => {
+    const db = createMockDb();
+    const found = db.listAccounts(50, null, "RAVI");
+    expect(found.ok && found.body.items.map((item) => item.id)).toEqual([FIXTURE_IDS.ravi]);
+    const none = db.listAccounts(50, null, "%");
+    expect(none.ok && none.body.items).toEqual([]);
+  });
+
   test("history pages newest first, 20 at a time, with a cursor", () => {
     const db = createMockDb();
     const first = db.history(aisyah, null, 20, null);

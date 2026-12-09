@@ -92,7 +92,7 @@ export const createHandlers = (db: MockDb, { scenario = () => "normal", slowMs =
       "*/api/query/accounts",
       route("Q1", ({ request }) => {
         const limit = limitParam(request, 50, 50);
-        return limit === null ? badLimit() : reply(db.listAccounts(limit, searchParam(request, "cursor")));
+        return limit === null ? badLimit() : reply(db.listAccounts(limit, searchParam(request, "cursor"), searchParam(request, "q")));
       }),
     ),
     http.get(

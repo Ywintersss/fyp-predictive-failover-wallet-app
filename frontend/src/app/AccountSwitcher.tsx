@@ -9,21 +9,15 @@ import { isUuid } from "../lib/ids";
 import { ReadError } from "../lib/reads";
 import { useActiveAccount } from "./activeAccount";
 import { useApi } from "./ApiContext";
-import { queryKeys, readAccount, readAccounts } from "./queries";
+import { queryKeys, readAccount, readAccountSearch, readAccounts } from "./queries";
 import { useFreezeReason } from "./runStatus";
 import { useWalletQuery } from "./useWalletQuery";
 
-/** Case-insensitive name match against the loaded accounts (Q1 returns at most 50). */
-const matchByName = (accounts: AccountOption[], query: string): AccountOption[] => {
-  const needle = query.toLowerCase();
-  return accounts.filter((account) => account.ownerName.toLowerCase().includes(needle));
-};
-
 /**
  * "Find account" (SCREENS.md 1.8.2, extended): a full ID is checked with A2 before switching;
- * any other text is matched against the names of the loaded accounts, with no extra request.
+ * any other text is a name search with Q1 q on the server, so every account can be found.
  */
-const FindAccountForm = ({ accounts, onFound }: { accounts: AccountOption[]; onFound: (id: string) => void }) => {
+const FindAccountForm = ({ onFound }: { onFound: (id: string) => void }) => {
   const api = useApi();
   const queryClient = useQueryClient();
   const formRef = useRef<HTMLFormElement>(null);
@@ -43,12 +37,22 @@ const FindAccountForm = ({ accounts, onFound }: { accounts: AccountOption[]; onF
     if (popover && typeof popover.hidePopover === "function") popover.hidePopover();
   };
 
-  const findByName = (query: string) => {
-    const found = matchByName(accounts, query);
-    setMatches(found.length > 1 ? found : []);
-    const [only] = found;
-    if (found.length === 1 && only) return finish(only.id);
-    setError(found.length === 0 ? "No account matches that name or ID." : "More than one account matches. Pick one below.");
+  const findByName = async (query: string) => {
+    setMatches([]);
+    setChecking(true);
+    try {
+      const page = await queryClient.fetchQuery({ queryKey: queryKeys.accountSearch(query), queryFn: () => readAccountSearch(api, query) });
+      const found = page.items.map((item): AccountOption => ({ id: item.id, ownerName: item.owner_name }));
+      setMatches(found.length > 1 ? found : []);
+      const [only] = found;
+      if (found.length === 1 && only) return finish(only.id);
+      setError(found.length === 0 ? "No account matches that name or ID." : "More than one account matches. Pick one below.");
+    } catch (caught) {
+      console.warn("Find account: the name search failed", caught);
+      setError("Can't search right now. Try again in a moment.");
+    } finally {
+      setChecking(false);
+    }
   };
 
   const findById = async (id: string) => {
@@ -75,7 +79,7 @@ const FindAccountForm = ({ accounts, onFound }: { accounts: AccountOption[]; onF
       return;
     }
     if (isUuid(query)) await findById(query);
-    else findByName(query);
+    else await findByName(query);
   };
 
   return (
@@ -115,7 +119,7 @@ export const AccountSwitcher = () => {
     <div className="flex flex-wrap items-center gap-xs">
       <AccountPicker aria-label="Active account" accounts={options} value={accountId ?? ""} onChange={setAccountId} className="max-w-[16rem]" />
       <Popover label="Find account">
-        <FindAccountForm accounts={options} onFound={setAccountId} />
+        <FindAccountForm onFound={setAccountId} />
       </Popover>
     </div>
   );

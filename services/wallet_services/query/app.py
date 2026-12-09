@@ -103,9 +103,10 @@ def create_app(settings: ServiceSettings, *, pool_factory: PoolFactory = create_
 
     @app.get("/api/query/accounts")
     async def q1(request: Request, limit: Annotated[int, Query(ge=1, le=50)] = 50,
-                 cursor_: Annotated[str | None, Query(alias="cursor")] = None) -> JSONResponse:
+                 cursor_: Annotated[str | None, Query(alias="cursor")] = None,
+                 q: Annotated[str | None, Query(min_length=1, max_length=100)] = None) -> JSONResponse:
         after = cursor.decode("q1", cursor_) if cursor_ is not None else None  # 422 before any database work
-        return _json(await serve(request, "q1", lambda conn: reads.list_accounts(conn, limit, after)))
+        return _json(await serve(request, "q1", lambda conn: reads.list_accounts(conn, limit, after, q)))
 
     @app.get("/api/query/accounts/{account_id}")
     async def q2(account_id: UUID, request: Request) -> JSONResponse:

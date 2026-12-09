@@ -269,8 +269,12 @@ export const createMockDb = () => {
       const row = state.transactions.find((candidate) => candidate.id === id);
       return row ? toTransaction(row, state) : undefined;
     },
-    listAccounts: (limit: number, cursor: string | null): DbResult<Schemas["AccountSummaryPage"]> => {
-      const rows = [...replica.accounts.values()].map((row): Schemas["AccountSummary"] => ({ id: row.id, owner_name: row.ownerName, currency: "MYR" }));
+    listAccounts: (limit: number, cursor: string | null, q: string | null = null): DbResult<Schemas["AccountSummaryPage"]> => {
+      // q matches like the Query Service: any part of the name, ignoring case, as plain text.
+      const needle = q?.toLowerCase() ?? null;
+      const rows = [...replica.accounts.values()]
+        .filter((row) => needle === null || row.ownerName.toLowerCase().includes(needle))
+        .map((row): Schemas["AccountSummary"] => ({ id: row.id, owner_name: row.ownerName, currency: "MYR" }));
       const page = paginate(rows, limit, cursor);
       return page ? { ok: true, status: 200, body: page } : invalid("Bad cursor.");
     },

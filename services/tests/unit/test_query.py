@@ -153,6 +153,29 @@ def test_q1_limit_out_of_range_is_422(limit: int) -> None:
         assert client.get("/api/query/accounts", params={"limit": limit}).status_code == 422
 
 
+def test_q1_with_q_searches_names_with_its_own_sql_and_pages_with_the_same_cursor() -> None:
+    rows = [_account(n, AT + timedelta(seconds=n)) for n in (1, 2, 3)]
+    conn = TaggedConn({"q1-search-first": rows, "q1-search-next": rows[2:]})
+    client, _ = _client(conn)
+    with client:
+        page = client.get("/api/query/accounts", params={"limit": 2, "q": "Owner"}).json()
+        assert [item["id"] for item in page["items"]] == [str(uuid.UUID(int=1)), str(uuid.UUID(int=2))]
+        assert page["next_cursor"] == cursor.encode("q1", rows[1]["created_at"], rows[1]["id"])
+        client.get("/api/query/accounts", params={"limit": 2, "q": "Owner", "cursor": page["next_cursor"]})
+    assert conn.log[1][1] == ("Owner", 3)
+    assert conn.log[3][1] == ("Owner", rows[1]["created_at"], rows[1]["id"], 3)
+
+
+@pytest.mark.parametrize("q", ["", "x" * 101])
+def test_q1_q_empty_or_too_long_is_422_before_the_database(q: str) -> None:
+    conn = TaggedConn()
+    client, pool = _client(conn)
+    with client:
+        response = client.get("/api/query/accounts", params={"q": q})
+    assert (response.status_code, response.json()["error"]["code"]) == (422, "VALIDATION_ERROR")
+    assert pool.acquire_timeouts == []
+
+
 # ---- Q2 -------------------------------------------------------------------------------------
 
 

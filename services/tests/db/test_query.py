@@ -65,6 +65,13 @@ def _get(path: str, **params: Any) -> httpx2.Response:
     return httpx2.get(f"{URL}{path}", params=params, timeout=10.0, trust_env=False)
 
 
+def test_q1_q_matches_any_part_of_a_name_ignoring_case_and_treats_wildcards_as_text(query_service: Path) -> None:
+    found = _get("/api/query/accounts", q="EED ACCOUNT 1000").json()
+    assert str(SEED) in {item["id"] for item in found["items"]}
+    assert all("seed account 1000" in item["owner_name"].lower() for item in found["items"])
+    assert _get("/api/query/accounts", q="%").json() == {"items": [], "next_cursor": None}
+
+
 def test_q2_answers_from_a_replica_and_s1_says_replica(query_service: Path) -> None:
     response = _get(f"/api/query/accounts/{SEED}")
     assert response.status_code == 200, response.text

@@ -36,6 +36,17 @@ Q1_NEXT: Final = """/* q1-next */
 SELECT id, owner_name, currency, created_at FROM accounts
 WHERE (created_at, id) > ($1, $2) ORDER BY created_at, id LIMIT $3
 """
+# Q1 with q: a case-insensitive substring match on owner_name. strpos, not LIKE, so % and _ in
+# the search text are plain characters. Kept apart from Q1 so the picker's plan never changes.
+_NAME_MATCH: Final = "strpos(lower(owner_name), lower($1)) > 0"
+Q1_SEARCH_FIRST: Final = f"""/* q1-search-first */
+SELECT id, owner_name, currency, created_at FROM accounts
+WHERE {_NAME_MATCH} ORDER BY created_at, id LIMIT $2
+"""
+Q1_SEARCH_NEXT: Final = f"""/* q1-search-next */
+SELECT id, owner_name, currency, created_at FROM accounts
+WHERE {_NAME_MATCH} AND (created_at, id) > ($2, $3) ORDER BY created_at, id LIMIT $4
+"""
 
 Q2: Final = "/* q2 */ SELECT id, owner_name, currency, balance, created_at, updated_at FROM accounts WHERE id = $1"
 
@@ -127,8 +138,12 @@ def _next_cursor(kind: str, rows: list[Any], limit: int) -> str | None:
     return cursor.encode(kind, last["created_at"], last["id"])
 
 
-async def list_accounts(conn: Any, limit: int, after: tuple[datetime, UUID] | None) -> AccountSummaryPage:
-    rows = await (conn.fetch(Q1_FIRST, limit + 1) if after is None else conn.fetch(Q1_NEXT, *after, limit + 1))
+async def list_accounts(conn: Any, limit: int, after: tuple[datetime, UUID] | None, q: str | None = None) -> AccountSummaryPage:
+    if q is None:
+        rows = await (conn.fetch(Q1_FIRST, limit + 1) if after is None else conn.fetch(Q1_NEXT, *after, limit + 1))
+    else:
+        rows = await (conn.fetch(Q1_SEARCH_FIRST, q, limit + 1) if after is None
+                      else conn.fetch(Q1_SEARCH_NEXT, q, *after, limit + 1))
     items = [AccountSummary(id=r["id"], owner_name=r["owner_name"], currency=r["currency"]) for r in rows[:limit]]
     return AccountSummaryPage(items=items, next_cursor=_next_cursor("q1", rows, limit))
 
