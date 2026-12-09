@@ -182,3 +182,10 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Alternatives:** A copy button on every row of the picker. The picker is a native select, and options cannot hold buttons; a custom listbox would be a larger change.
 - **Affects:** `frontend/src/app/RecipientField.tsx`, `frontend/src/app/AccountSwitcher.tsx`, `frontend/src/components/data/CopyIdButton.tsx` (new), `frontend/src/components/data/IdText.tsx`, `frontend/src/pages/SendPage.test.tsx`, `frontend/src/app/shell.test.tsx`
 - **Needs review:** No. Like Find account, the name search needs the 0.2.2 Query Service on the cluster; until then it gets the unfiltered list back.
+
+### CC-183 · Decision · DEMO-B2 · 2026-12-10
+- **What:** B2 follow-up 1 (D605). At phase `idle` with a last run held, `PhaseCard` shows the end reason chip, and shows X1's message only when `end_reason` is not `completed` (`frontend/src/demo/PhaseCard.tsx:139-140`). Idle with no last run, `blocked` and every other phase are unchanged. The mock's completed run now ends with the reset's last phase line, "killed member back, switchback to patroni-0, 60 s of quiet", as the real API does (`frontend/src/mocks/demoHandlers.ts:36,68`), so the rule is visible in `npm run dev:mock`.
+- **Why:** SCREENS 4.10 item 3 as amended (errata commit `16a841c`). After a completed run the message describes the reset and is wrong on three of the four scenario and arm combinations; the report card carries the outcome.
+- **Alternatives:** Fixing the text in `demo-run.sh` (needs a new demo-control image, which waits until after E1, D603).
+- **Affects:** `frontend/src/demo/PhaseCard.tsx`, `frontend/src/demo/PhaseCard.test.tsx`, `frontend/src/mocks/demoHandlers.ts`, `frontend/src/mocks/demoHandlers.test.ts`
+- **Needs review:** No. Numbering note: B2's range was CC-160 to CC-179; CC-180 to CC-182 are the user's name-search and copy-button work, not B2's, so this entry is CC-183 by ruling.
