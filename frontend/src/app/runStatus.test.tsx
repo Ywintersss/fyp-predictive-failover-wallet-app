@@ -29,7 +29,7 @@ test("while L1 reports running, the banner shows and nothing but L1 is requested
 test("controls that would send a request are disabled with the reason", async () => {
   renderApp({ scenario: "run-active" });
   await screen.findByText(RUN_BANNER);
-  fireEvent.click(screen.getByRole("button", { name: "Find by ID" }));
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
   expect(screen.getByRole("button", { name: "Use this account" })).toBeDisabled();
   expect(screen.getAllByText("Paused while an experiment run is in progress.").length).toBeGreaterThan(0);
 });

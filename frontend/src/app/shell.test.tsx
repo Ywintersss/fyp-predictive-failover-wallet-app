@@ -62,15 +62,15 @@ test("the picker lists Q1 accounts and switching saves the choice", async () => 
   expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.daniel);
 });
 
-test("Find by ID checks the ID with A2 before switching", async () => {
+test("Find account checks an ID with A2 before switching", async () => {
   renderApp();
   // Wait for the first reads: from Task 5 on, the button is disabled until L1 has answered.
   await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
-  fireEvent.click(screen.getByRole("button", { name: "Find by ID" }));
-  const input = screen.getByLabelText("Account ID");
-  fireEvent.change(input, { target: { value: "not an id" } });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  const input = screen.getByLabelText("Name or account ID");
+  fireEvent.change(input, { target: { value: "nobody here" } });
   fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
-  expect(await screen.findByText("Enter a full account ID.")).toBeInTheDocument();
+  expect(await screen.findByText("No account matches that name or ID.")).toBeInTheDocument();
 
   fireEvent.change(input, { target: { value: "0f0e0d0c-0b0a-4908-8706-050403020100" } });
   fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
@@ -81,6 +81,26 @@ test("Find by ID checks the ID with A2 before switching", async () => {
   await waitFor(() => expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.ravi));
   // A found account closes the popover.
   expect(screen.queryByRole("button", { name: "Use this account" })).not.toBeInTheDocument();
+});
+
+test("Find account matches a name, ignoring case", async () => {
+  renderApp();
+  await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.change(screen.getByLabelText("Name or account ID"), { target: { value: "  ravi " } });
+  fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
+  await waitFor(() => expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.ravi));
+});
+
+test("Find account lists every name match to pick from when more than one matches", async () => {
+  renderApp();
+  await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.click(screen.getByRole("button", { name: "Find account" }));
+  fireEvent.change(screen.getByLabelText("Name or account ID"), { target: { value: "an" } });
+  fireEvent.click(screen.getByRole("button", { name: "Use this account" }));
+  expect(await screen.findByText("More than one account matches. Pick one below.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Nur Hana/ }));
+  await waitFor(() => expect(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)).toBe(FIXTURE_IDS.hana));
 });
 
 test("the connection-lost banner shows after a failed read and clears on the next successful one", async () => {
