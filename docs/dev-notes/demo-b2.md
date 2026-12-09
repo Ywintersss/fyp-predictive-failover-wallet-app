@@ -161,3 +161,11 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Alternatives:** Matching by label prefix ("MTTR, ") (would silently map a relabelled figure).
 - **Affects:** `frontend/src/demo/report.ts`, `frontend/src/demo/ReportCard.test.tsx`
 - **Needs review:** No. A test fails if a mapped label disappears from every file; relabelled files need the table updated.
+
+### CC-180 · Decision · Find account by name · 2026-12-09
+- **What:** "Find by ID" in the header is now "Find account", with the field "Name or account ID". A full UUID is checked with A2 as before. Any other text goes to Q1 with a new optional `q` (1 to 100 characters): accounts whose `owner_name` contains `q`, ignoring case. `strpos` does the match, so `%` and `_` are plain text. One match switches; several are listed to pick from; none says "No account matches that name or ID." A failed search says "Can't search right now. Try again in a moment." and is not retried.
+- **Why:** The user asked for it: nobody remembers an account ID.
+- **Alternatives:** Matching names against the 50 accounts the picker already loads (the first commit, `dbc1004`); it could not find an account past the first 50.
+- **Affects:** `contract/wallet_contract/app.py`, `contract/openapi.json`, `frontend/src/api/schema.d.ts`, `services/wallet_services/query/app.py`, `services/wallet_services/query/reads.py`, `frontend/src/app/AccountSwitcher.tsx`, `frontend/src/app/queries.ts`, `frontend/src/mocks/db.ts`, `frontend/src/mocks/handlers.ts`, and the tests beside them.
+- **Notes:** The search has its own SQL (`q1-search-first`, `q1-search-next`), so Q1 without `q` and its plan are unchanged. There is no index on `owner_name`, so a search scans `accounts`; the Load Generator never calls Q1, so measurement is not touched. `SCREENS.md` 1.8.2 still says "Find by ID"; the user waived the spec change request. The new database test in `services/tests/db/test_query.py` has not run yet (the dev cluster was down).
+- **Needs review:** No.
