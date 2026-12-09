@@ -161,3 +161,64 @@ Nothing on the measured path changed. No new dependency.
 ## 6. Requests to other packages
 
 None.
+
+## Follow-up 1 (9 Dec 2026): idle message
+
+### State
+
+- Brief: B2 follow-up 1, the idle message after a completed run (D605). Work date 10 Dec 2026.
+- Base commit: `16a841c` on `main`. By the user's instruction the work was done directly on `main`: no `demo/b2-f1` branch and no worktree. `git worktree list` at the start: one entry, `D:/Projects/FYP/fyp-predictive-failover-wallet-app` on `main`.
+- Commits: `demo-b2/23` (`000fdef`, code and tests), `demo-b2/24` (`42f8503`, dev note CC-183), `demo-b2/25` (this report). Nothing pushed.
+- No docker or kind command was run. Node v24.21.0 through fnm.
+
+### SCREENS errata
+
+- The user's commit `5bf4562` ("docs: SCREENS errata 1.4 and 4.10 (demo console)") changed only `.gitignore` (`.env.local`) and `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md`; `frontend/SCREENS.md` was not in it.
+- At the user's instruction the three SCREENS edits were committed as `16a841c` ("docs: SCREENS errata 1.4 and 4.10 (demo console), SCREENS.md edits"). Checked after the commit: line 65 has no "[redacted]"; line 389 says "See the alert below."; line 420 ends "X1's message follows the chip unless the end reason is `completed`: after a completed run the message describes the reset, not the run, and the report card says how the run went."
+- While that commit was being made, the three lines were edited in the working tree by someone else, with two slips on line 420 (`completed` without backticks, and a closing ".."). Both were corrected to the brief's text and the commit amended before anything else. The amended commit is `16a841c`.
+
+### Changed
+
+| File | Lines | Change |
+|---|---|---|
+| `frontend/src/demo/PhaseCard.tsx` | 139-140 | At `idle` with `end_reason` not null, X1's message shows only when `end_reason` is not `completed` |
+| `frontend/src/mocks/demoHandlers.ts` | 36, 68 | `RESET_MESSAGE` ("killed member back, switchback to patroni-0, 60 s of quiet"); the completed run's final message, previously null |
+| `frontend/src/demo/PhaseCard.test.tsx` | 40-56 | The aborted test becomes `test.each` over aborted, gate_failed and error; a new completed test |
+| `frontend/src/mocks/demoHandlers.test.ts` | 97-98 | The completed run's idle X1 carries the reset line |
+
+Unchanged, as the brief says: idle with no last run, `blocked`, every other phase, the report card, the milestones, the controls, the chart.
+
+### Tests and results
+
+| Check | Before | After |
+|---|---|---|
+| `npm run typecheck` | clean | clean |
+| `npx vitest run` | 67 files, 800 tests, all pass | 67 files, 803 tests, all pass |
+
+- Red first: the completed test and the mock test failed before the change (2 failed, 26 passed in the two files).
+- idle after completed: the "Completed" chip shows, the message does not (`PhaseCard.test.tsx:50`).
+- idle after aborted, gate_failed and error: chip and message show (`PhaseCard.test.tsx:40`).
+- idle with no last run (`PhaseCard.test.tsx:34`) and blocked (`PhaseCard.test.tsx:69`): unchanged and passing.
+
+### Item 4 (D606)
+
+- No file in `frontend/` other than `SCREENS.md` (before the erratum) contains "redacted" (searched `*.ts`, `*.tsx`, `*.json`, `node_modules` excluded). No code or test relies on an `X-Demo-Key: [redacted]` line. Nothing changed for it.
+
+### Deviations
+
+1. No branch and no worktree; work on `main` (user's instruction, overrides the brief and plan 13.3).
+2. `npm ci` not run: the existing `frontend/node_modules` on `main` was used.
+3. Dev note numbering: B2's range was CC-160 to CC-179. CC-180 to CC-182 in `docs/dev-notes/demo-b2.md` are the user's name-search and copy-button work, not B2's. This follow-up's entry is CC-183 (ruling), so B2's range now runs past CC-179.
+4. The SCREENS errata commit `16a841c` was made by Claude Code at the user's instruction (the brief has the user make it).
+5. Found, not changed: at `idle` with no last run, `PhaseCard` shows "No run in progress" and does not show X1's message (`PhaseCard.tsx:132-133`), and no other part of `/demo` renders `status.message`. The brief's example ("No demo key is configured, so the controls are refused.") assumed it shows. Scope item 2 says "as now", so it stays as it was.
+
+### Facts for the next package (E1)
+
+1. Mock mode (`npm run dev:mock`, key `demo`), idle after a completed run: the Run phases card shows chip "No run", no step current, then "Last run:" with the "Completed" chip, no message line, and the last run's milestones. The report card shows the run's report.
+2. Mock mode, idle after an aborted run: "Last run:" with the "Aborted" chip, then X1's message: "Abort requested; the run is stopping and resetting." after Abort, or "Inject fault not pressed within 30 s. The run stopped by itself." when the fault deadline passed. Milestones of the last run stay.
+3. On the real API the same rule holds for any message X1 sends at idle after a completed run; gate_failed and error keep their message.
+4. Idle with no last run does not show X1's message (deviation 5).
+
+### Requests to other packages
+
+None.
