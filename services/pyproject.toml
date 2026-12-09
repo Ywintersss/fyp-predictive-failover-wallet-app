@@ -1,6 +1,6 @@
 [project]
 name = "wallet-services"
-version = "0.2.1"
+version = "0.2.2"
 description = "Account, Transaction, Query and Notification services, db-init and db-reset for the FYP wallet."
 requires-python = "==3.13.*"
 dependencies = [
@@ -11,7 +11,7 @@ dependencies = [
     "pydantic==2.13.5",
     # Plain uvicorn, never uvicorn[standard]: the extra installs uvloop on Linux (brief rule 9).
     "uvicorn==0.54.0",
-    "wallet-contract==0.4.0",
+    "wallet-contract==0.5.0",
 ]
 
 [project.scripts]

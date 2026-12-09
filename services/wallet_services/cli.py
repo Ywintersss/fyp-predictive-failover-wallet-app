@@ -66,7 +66,7 @@ def _app_factory_imports(module: str) -> bool:
 
 
 def run_self_check(migrations_dir: Path | None = None) -> tuple[bool, dict[str, Any]]:
-    """Check the image's runtime: Python 3.13, contract 0.4.0, no uvloop, migrations shipped, all four apps import."""
+    """Check the image's runtime: Python 3.13, contract 0.5.0, no uvloop, migrations shipped, all four apps import."""
     migrations = migration_files(migrations_dir if migrations_dir is not None else MIGRATIONS_DIR)
     report: dict[str, Any] = {
         "python": _python_version(),
@@ -79,7 +79,7 @@ def run_self_check(migrations_dir: Path | None = None) -> tuple[bool, dict[str, 
     failed = []
     if not report["python"].startswith("3.13"):
         failed.append("python")
-    if report["wallet_contract"] != "0.4.0":
+    if report["wallet_contract"] != "0.5.0":
         failed.append("wallet_contract")
     if report["uvloop_importable"]:
         failed.append("uvloop")

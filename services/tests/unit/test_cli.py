@@ -15,7 +15,7 @@ def test_self_check_passes_with_good_environment(tmp_path: Path) -> None:
     ok, report = cli.run_self_check(migrations_dir=tmp_path)
     assert ok is True
     assert report["python"].startswith("3.13")
-    assert report["wallet_contract"] == "0.4.0"
+    assert report["wallet_contract"] == "0.5.0"
     assert report["uvloop_importable"] is False
     assert report["migrations"] == ["001_core.sql"]
     assert report["machine"]
