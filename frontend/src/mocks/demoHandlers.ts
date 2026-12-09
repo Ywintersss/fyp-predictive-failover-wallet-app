@@ -32,6 +32,8 @@ const WRONG_KEY_LIMIT = 5;
 const LOCKOUT_MS = 60_000;
 const ABORT_MESSAGE = "Abort requested; the run is stopping and resetting.";
 const DEADLINE_MESSAGE = "Inject fault not pressed within 30 s. The run stopped by itself.";
+/** The real reset's last phase line, which X1 still holds at idle after a completed run (D605). */
+const RESET_MESSAGE = "killed member back, switchback to patroni-0, 60 s of quiet";
 const LIVE: ReadonlySet<DemoPhase> = new Set<DemoPhase>(["warming_up", "fault_armed", "observing", "reporting"]);
 const ARMS: readonly DemoArm[] = ["reactive", "proactive"];
 const SCENARIOS: readonly DemoScenario[] = ["slow-then-crash", "slow-recovers"];
@@ -63,7 +65,7 @@ const timelineOf = (run: Run): Timeline => {
     const observeEnd = injMs + T.observingMs;
     const reportEnd = observeEnd + T.reportingMs;
     segments.push({ phase: "observing", from: injMs }, { phase: "reporting", from: observeEnd }, { phase: "resetting", from: reportEnd });
-    timeline = { segments, endAt: reportEnd + T.resettingMs, endReason: "completed", message: null, injMs };
+    timeline = { segments, endAt: reportEnd + T.resettingMs, endReason: "completed", message: RESET_MESSAGE, injMs };
   } else {
     segments.push({ phase: "resetting", from: deadline });
     timeline = { segments, endAt: deadline + T.resettingMs, endReason: "aborted", message: DEADLINE_MESSAGE, injMs: null };

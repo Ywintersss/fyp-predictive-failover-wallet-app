@@ -94,6 +94,8 @@ describe("a simulated run, end to end", () => {
     advance(T.resettingMs);
     const done = await status();
     expect(done).toMatchObject({ phase: "idle", end_reason: "completed", run_id: warming.run_id });
+    // Like the real API: after a completed run X1's message is the reset's last phase line (D605).
+    expect(done.message).toBe("killed member back, switchback to patroni-0, 60 s of quiet");
     expect(done.report?.run_id).toBe(warming.run_id);
   });
 

@@ -136,7 +136,8 @@ export const PhaseCard = ({ status, connection, nowMs }: PhaseCardProps) => {
                 <p className="flex flex-wrap items-center gap-xs text-fg">
                   Last run: <EndReasonChip reason={status.end_reason} />
                 </p>
-                {status.message ? <p className="text-fg-muted">{status.message}</p> : null}
+                {/* D605: after a completed run X1's message describes the reset, not the run; the report card says how it went. */}
+                {status.message && status.end_reason !== "completed" ? <p className="text-fg-muted">{status.message}</p> : null}
               </div>
             )
           ) : status.message ? (

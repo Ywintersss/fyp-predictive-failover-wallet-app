@@ -37,10 +37,22 @@ describe("the phase step list (SCREENS 4.10 item 3, DESIGN 10.8)", () => {
     expect(screen.getByText("No run in progress")).toBeInTheDocument();
   });
 
-  test("idle after a run: the last run's end reason and X1's message", () => {
-    renderCard({ status: demoStatusFixture({ end_reason: "aborted", message: "Inject fault not pressed within 180 s" }) });
-    expect(isChip(screen.getByText("Aborted"))).toBe(true);
+  test.each([
+    ["aborted", "Aborted"],
+    ["gate_failed", "Gate failed"],
+    ["error", "Error"],
+  ] as const)("idle after a run that ended %s: the end reason chip and X1's message", (reason, label) => {
+    renderCard({ status: demoStatusFixture({ end_reason: reason, message: "Inject fault not pressed within 180 s" }) });
+    expect(isChip(screen.getByText(label))).toBe(true);
     expect(screen.getByText("Inject fault not pressed within 180 s")).toBeInTheDocument();
+  });
+
+  test("idle after a completed run: the end reason chip, and no X1 message (D605)", () => {
+    // After a completed run X1's message is the reset's last phase line, not about the run.
+    const message = "killed member back, switchback to patroni-0, 60 s of quiet";
+    renderCard({ status: demoStatusFixture({ end_reason: "completed", message }) });
+    expect(isChip(screen.getByText("Completed"))).toBe(true);
+    expect(screen.queryByText(message)).toBeNull();
   });
 
   test.each([
