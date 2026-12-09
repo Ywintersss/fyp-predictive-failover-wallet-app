@@ -175,3 +175,10 @@ Plan: `docs/plans/FYP_Part2_Demo_Console_Phase_Plan.md` v1.4 on `main` (`ff1dce3
 - **Why:** A contract change needs a new contract tag before CI builds an image (brief D3).
 - **Affects:** `contract/pyproject.toml`, `contract/README.md`, `contract/uv.lock`, `services/pyproject.toml`, `services/uv.lock`, `services/wallet_services/cli.py`, `services/tests/unit/test_cli.py`, `.github/workflows/wallet-services-image.yml`
 - **Needs review:** No. The new image still has to be pinned in the infrastructure repository (`infra/scripts/pin-image.sh fyp/wallet-services 0.2.2-<sha>`) before the cluster runs it.
+
+### CC-182 · Decision · Find account by name · 2026-12-09
+- **What:** Two frontend changes. (1) Send money: the field "Paste an account ID" is now "Account ID or name". A full ID is checked with A2 as before. Other text is searched on blur with Q1 `q` (CC-180), leaving out the sending account: one match becomes the recipient, several are listed as buttons under the field (group "Matching accounts"), none says "No account matches that name or ID.", and a failed search says "Can't search right now. Try again in a moment." The CC-064 stale rules apply to the search as they do to A2. (2) Header: a copy button beside the account picker copies the active account's ID ("Copy active account ID", toast "Active account ID copied"). The copy logic moved out of `IdText` into `CopyIdButton`, which `IdText` now uses.
+- **Why:** The user asked for both.
+- **Alternatives:** A copy button on every row of the picker. The picker is a native select, and options cannot hold buttons; a custom listbox would be a larger change.
+- **Affects:** `frontend/src/app/RecipientField.tsx`, `frontend/src/app/AccountSwitcher.tsx`, `frontend/src/components/data/CopyIdButton.tsx` (new), `frontend/src/components/data/IdText.tsx`, `frontend/src/pages/SendPage.test.tsx`, `frontend/src/app/shell.test.tsx`
+- **Needs review:** No. Like Find account, the name search needs the 0.2.2 Query Service on the cluster; until then it gets the unfiltered list back.

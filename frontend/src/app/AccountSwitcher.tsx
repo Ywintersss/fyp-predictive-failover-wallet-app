@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "../components/actions/Button";
+import { CopyIdButton } from "../components/data/CopyIdButton";
 import { Popover } from "../components/disclosure/Popover";
 import { AccountPicker, type AccountOption } from "../components/forms/AccountPicker";
 import { Field } from "../components/forms/Field";
@@ -118,6 +119,7 @@ export const AccountSwitcher = () => {
   return (
     <div className="flex flex-wrap items-center gap-xs">
       <AccountPicker aria-label="Active account" accounts={options} value={accountId ?? ""} onChange={setAccountId} className="max-w-[16rem]" />
+      {accountId !== null ? <CopyIdButton id={accountId} name="active account ID" /> : null}
       <Popover label="Find account">
         <FindAccountForm onFound={setAccountId} />
       </Popover>

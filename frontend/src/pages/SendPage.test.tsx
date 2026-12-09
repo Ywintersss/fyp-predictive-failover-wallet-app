@@ -73,7 +73,7 @@ test("a pasted ID is checked with A2 on blur", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   renderApp({ path: "/send" });
   await screen.findByText("Balance RM 1,250.00");
-  const input = screen.getByLabelText("Paste an account ID");
+  const input = screen.getByLabelText("Account ID or name");
   fireEvent.change(input, { target: { value: "0f0e0d0c-0b0a-4908-8706-050403020100" } });
   fireEvent.blur(input);
   expect(await screen.findByText("No account with that ID. Check the ID and try again.")).toBeInTheDocument();
@@ -85,10 +85,36 @@ test("a pasted ID is checked with A2 on blur", async () => {
   expect(await screen.findByText(/Sending to Ravi Kumar/)).toBeInTheDocument();
 });
 
+test("a name is searched with Q1 q on blur; one match becomes the recipient", async () => {
+  renderApp({ path: "/send" });
+  await screen.findByText("Balance RM 1,250.00");
+  const input = screen.getByLabelText("Account ID or name");
+  fireEvent.change(input, { target: { value: "nobody here" } });
+  fireEvent.blur(input);
+  expect(await screen.findByText("No account matches that name or ID.")).toBeInTheDocument();
+  fireEvent.change(input, { target: { value: " RAVI " } });
+  fireEvent.blur(input);
+  expect(await screen.findByText(/Sending to Ravi Kumar/)).toBeInTheDocument();
+});
+
+test("several name matches are listed to pick from, without the sending account", async () => {
+  renderApp({ path: "/send" });
+  await screen.findByText("Balance RM 1,250.00");
+  const input = screen.getByLabelText("Account ID or name");
+  // "an" matches Aisyah Rahman (the sender, left out), Daniel Tan and Nur Hana.
+  fireEvent.change(input, { target: { value: "an" } });
+  fireEvent.blur(input);
+  const group = await screen.findByRole("group", { name: "Matching accounts" });
+  expect(within(group).queryByRole("button", { name: /Aisyah Rahman/ })).not.toBeInTheDocument();
+  fireEvent.click(within(group).getByRole("button", { name: /Nur Hana/ }));
+  expect(await screen.findByText(/Sending to Nur Hana/)).toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Matching accounts" })).not.toBeInTheDocument();
+});
+
 test("slow: a pasted-ID lookup never replaces a recipient chosen after it began (CC-064)", async () => {
   renderApp({ path: "/send", scenario: "slow", slowMs: 300, timeoutMs: 2000 });
   await screen.findByText("Balance RM 1,250.00", {}, { timeout: 2000 });
-  const input = screen.getByLabelText("Paste an account ID");
+  const input = screen.getByLabelText("Account ID or name");
   fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
   fireEvent.blur(input);
   // The A2 lookup for Ravi is still in flight when the person picks Daniel.
@@ -107,7 +133,7 @@ test("only the latest pasted-ID lookup counts, even when an older one answers la
   });
   renderApp({ path: "/send", timeoutMs: 2000, overrides: [slowRavi] });
   await screen.findByText("Balance RM 1,250.00");
-  const input = screen.getByLabelText("Paste an account ID");
+  const input = screen.getByLabelText("Account ID or name");
   fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
   fireEvent.blur(input);
   fireEvent.change(input, { target: { value: FIXTURE_IDS.mei } });
@@ -260,13 +286,13 @@ test("run-active: Review is disabled with the reason and nothing but L1 is reque
 test("during a run the pasted-ID field is disabled, and a blur looks nothing up (CC-054)", async () => {
   const { requests, setScenario } = renderApp({ path: "/send", intervals: { runStatusMs: 50 } });
   await screen.findByText("Balance RM 1,250.00");
-  const input = screen.getByLabelText("Paste an account ID");
+  const input = screen.getByLabelText("Account ID or name");
   fireEvent.change(input, { target: { value: FIXTURE_IDS.ravi } });
   setScenario("run-active");
   expect(await screen.findByText(/An experiment run is in progress/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Paste an account ID")).toBeDisabled();
+  expect(screen.getByLabelText("Account ID or name")).toBeDisabled();
   const before = requests.length;
-  fireEvent.blur(screen.getByLabelText("Paste an account ID"));
+  fireEvent.blur(screen.getByLabelText("Account ID or name"));
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(requests.slice(before).filter((entry) => entry !== L1)).toEqual([]);
   expect(screen.queryByText(/Sending to/)).not.toBeInTheDocument();

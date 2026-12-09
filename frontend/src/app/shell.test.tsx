@@ -116,6 +116,16 @@ test("Find account says so when the name search fails", async () => {
   expect(await screen.findByText("Can't search right now. Try again in a moment.")).toBeInTheDocument();
 });
 
+test("the copy button beside the account picker copies the active account's ID", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  renderApp();
+  await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
+  fireEvent.click(screen.getByRole("button", { name: "Copy active account ID" }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY)));
+  expect(await screen.findByText("Active account ID copied")).toBeInTheDocument();
+});
+
 test("Find account lists every name match to pick from when more than one matches", async () => {
   renderApp();
   await within(screen.getByRole("combobox", { name: "Active account" })).findByRole("option", { name: /Daniel Tan/ });
