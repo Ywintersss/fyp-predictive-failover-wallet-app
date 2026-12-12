@@ -29,7 +29,7 @@ The module imports only the standard library and pydantic, never FastAPI. It is 
 Each release is an annotated tag `contract-vX.Y.Z`. Install it with `uv` as a Git dependency from the `contract` subdirectory (D112):
 
 ```bash
-uv add "wallet-contract @ git+ssh://git@github.com/Ywintersss/fyp-predictive-failover-wallet-app.git@contract-v0.5.0#subdirectory=contract"
+uv add "wallet-contract @ git+ssh://git@github.com/Ywintersss/fyp-predictive-failover-wallet-app.git@contract-v0.6.0#subdirectory=contract"
 ```
 
 A tag is never moved once pushed. A fix is a new patch version with a new tag. The FastAPI app's `version` in `app.py` is the HTTP API's own version and does not follow the package version.

@@ -149,12 +149,31 @@
         "title": "DbRole",
         "type": "string"
       },
+      "DemoDecisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "approve",
+              "decline"
+            ],
+            "title": "Decision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "DemoDecisionRequest",
+        "type": "object"
+      },
       "DemoReport": {
         "properties": {
           "arm": {
             "enum": [
               "reactive",
-              "proactive"
+              "proactive",
+              "recommend"
             ],
             "title": "Arm",
             "type": "string"
@@ -228,6 +247,16 @@
             ],
             "title": "Promoted Member"
           },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "run_id": {
             "title": "Run Id",
             "type": "string"
@@ -280,7 +309,8 @@
           "arm": {
             "enum": [
               "reactive",
-              "proactive"
+              "proactive",
+              "recommend"
             ],
             "title": "Arm",
             "type": "string"
@@ -308,7 +338,8 @@
               {
                 "enum": [
                   "reactive",
-                  "proactive"
+                  "proactive",
+                  "recommend"
                 ],
                 "type": "string"
               },
@@ -392,6 +423,16 @@
             "format": "date-time",
             "title": "Phase Since",
             "type": "string"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "report": {
             "anyOf": [
@@ -592,7 +633,8 @@
               "first_failed_write",
               "first_ack_after_promotion",
               "window_closed",
-              "load_stopped"
+              "load_stopped",
+              "recommended"
             ],
             "title": "Kind",
             "type": "string"
@@ -619,7 +661,8 @@
           "arm": {
             "enum": [
               "reactive",
-              "proactive"
+              "proactive",
+              "recommend"
             ],
             "title": "Arm",
             "type": "string"
@@ -1079,7 +1122,8 @@
               "first_failed_write",
               "first_ack_after_promotion",
               "window_closed",
-              "load_stopped"
+              "load_stopped",
+              "recommended"
             ],
             "title": "Kind",
             "type": "string"
@@ -1281,6 +1325,98 @@
           "items"
         ],
         "title": "RecipientList",
+        "type": "object"
+      },
+      "Recommendation": {
+        "description": "The recommend arm's one recommendation per run (D608, D609). No cross-field rules here.",
+        "properties": {
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "offered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered At"
+          },
+          "raised_at": {
+            "format": "date-time",
+            "title": "Raised At",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "approved",
+              "declined",
+              "expired",
+              "too_late"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "switchover": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Switchover"
+          },
+          "theta": {
+            "title": "Theta",
+            "type": "number"
+          }
+        },
+        "required": [
+          "raised_at",
+          "offered_at",
+          "score",
+          "theta",
+          "deadline",
+          "state",
+          "decided_at",
+          "switchover"
+        ],
+        "title": "Recommendation",
         "type": "object"
       },
       "RunMode": {
@@ -1652,7 +1788,7 @@
   "info": {
     "description": "Public contract for the FYP wallet UI. Money is always a decimal string.",
     "title": "Wallet API",
-    "version": "0.2.0"
+    "version": "0.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2135,6 +2271,101 @@
           }
         },
         "summary": "Demo Abort",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/runs/current/decision": {
+      "post": {
+        "description": "Approves or declines the recommend arm's pending recommendation (D608, D609). Works once, only while a recommendation is pending and before its deadline; else 409 DEMO_WRONG_PHASE.",
+        "operationId": "demo_decision_api_demo_runs_current_decision_post",
+        "parameters": [
+          {
+            "description": "Demo key. Compared in constant time.",
+            "in": "header",
+            "name": "X-Demo-Key",
+            "required": true,
+            "schema": {
+              "description": "Demo key. Compared in constant time.",
+              "title": "X-Demo-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_BAD_KEY"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_WRONG_PHASE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: VALIDATION_ERROR"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: DEMO_RATE_LIMITED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Error envelope. Codes: INTERNAL_ERROR"
+          }
+        },
+        "summary": "Demo Decision",
         "tags": [
           "demo"
         ]
