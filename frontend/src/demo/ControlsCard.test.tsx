@@ -12,6 +12,8 @@ import { DEMO_KEY_STORAGE, saveDemoKey } from "./keyStore";
 import { demoStatusFixture, milestoneFixture } from "./testFixtures";
 
 const KEY = "the-demo-key-123";
+const RECOMMEND_HELP =
+  "The control plane recommends a switchover when the health score reaches 0.25. Anyone with the key can approve or decline it within 15 seconds. If nobody decides, nothing happens and Patroni deals with any failure itself.";
 
 // The card reads the freeze itself (CC-054). Outside AppProviders nothing is frozen; these
 // tests set L1's answer directly.
@@ -185,6 +187,44 @@ describe("scenario and arm", () => {
     expect(screen.getByRole("radio", { name: "Slow, then recovers" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Proactive (threshold 0.25)" })).toBeDisabled();
     expect(screen.getByText("The primary slows down for 120 s and recovers by itself. A failover here is a false failover.")).toBeInTheDocument();
+  });
+
+  test("the arm control has three options, recommend with its helper only while it is shown", () => {
+    saveDemoKey(KEY);
+    renderCard();
+    expect(screen.getAllByRole("radio", { name: /Reactive|Proactive|Recommend/ }).map((radio) => radio.getAttribute("value"))).toEqual([
+      "reactive",
+      "proactive",
+      "recommend",
+    ]);
+    expect(screen.queryByText(RECOMMEND_HELP)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Recommend (threshold 0.25)" }));
+    expect(screen.getByText(RECOMMEND_HELP)).toBeInTheDocument();
+  });
+
+  test("Start sends arm recommend", async () => {
+    saveDemoKey(KEY);
+    let body: unknown = null;
+    server.use(
+      http.post("*/api/demo/runs", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(demoStatusFixture({ phase: "preparing" }), { status: 202 });
+      }),
+    );
+    const { onStatus } = renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: "Recommend (threshold 0.25)" }));
+    fireEvent.click(button("Start"));
+    await waitFor(() => expect(onStatus).toHaveBeenCalled());
+    expect(body).toEqual({ arm: "recommend", scenario: "slow-then-crash" });
+  });
+
+  test("while a recommend run is held, the disabled control shows Recommend selected, with its helper", () => {
+    saveDemoKey(KEY);
+    renderCard({ status: demoStatusFixture({ phase: "warming_up", arm: "recommend", scenario: "slow-then-crash" }) });
+    const recommend = screen.getByRole("radio", { name: "Recommend (threshold 0.25)" });
+    expect(recommend).toBeChecked();
+    expect(recommend).toBeDisabled();
+    expect(screen.getByText(RECOMMEND_HELP)).toBeInTheDocument();
   });
 
   test("lost contact at idle: the settings and Start stay disabled", () => {

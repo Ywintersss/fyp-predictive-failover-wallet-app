@@ -30,7 +30,12 @@ const SCENARIO_HELP: Record<DemoScenario, string> = {
 const ARM_OPTIONS = [
   { value: "reactive", label: "Reactive" },
   { value: "proactive", label: "Proactive (threshold 0.25)" },
+  { value: "recommend", label: "Recommend (threshold 0.25)" },
 ] as const satisfies ReadonlyArray<{ value: DemoArm; label: string }>;
+
+/** SCREENS 4.10.x item 1: shown under the arm control while recommend is the arm shown. */
+const RECOMMEND_HELP =
+  "The control plane recommends a switchover when the health score reaches 0.25. Anyone with the key can approve or decline it within 15 seconds. If nobody decides, nothing happens and Patroni deals with any failure itself.";
 
 export type ControlsCardProps = {
   status: DemoStatus | null;
@@ -106,6 +111,7 @@ export const ControlsCard = ({ status, connection, choice, onChoice, onStatus, n
         <div className="flex flex-col gap-xs">
           <span className="text-label-md text-fg">Arm</span>
           <SegmentedControl legend="Arm" name="demo-arm" options={ARM_OPTIONS} value={shownArm} onChange={(arm) => onChoice({ ...choice, arm })} />
+          {shownArm === "recommend" ? <p className="text-body-sm text-fg-muted">{RECOMMEND_HELP}</p> : null}
         </div>
       </fieldset>
       <div className="flex flex-wrap items-start gap-md">
