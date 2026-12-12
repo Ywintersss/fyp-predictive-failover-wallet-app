@@ -21,10 +21,18 @@ const BY_CODE: Partial<Record<ErrorCode, Entry>> = {
   DEMO_RATE_LIMITED: { status: 429, variant: "warning", title: "Too many wrong keys. Controls unlock in a minute.", withMessage: false },
 };
 
-/** Decodes a failed X4 to X6 result into its inline alert. Anything not in the table is NO_ANSWER. */
-export const alertFor = (result: RawResult): DemoAlert => {
+/** X8 differs from X4 to X6 only in its 409 title (SCREENS 4.10.x item 3); 401, 422 and 429 are shared. */
+const DECISION_BY_CODE: Partial<Record<ErrorCode, Entry>> = {
+  DEMO_WRONG_PHASE: { status: 409, variant: "warning", title: "The decision window has closed.", withMessage: true },
+};
+
+export type AlertRoute = "command" | "decision";
+
+/** Decodes a failed X4 to X6 (or X8) result into its inline alert. Anything not in the table is NO_ANSWER. */
+export const alertFor = (result: RawResult, route: AlertRoute = "command"): DemoAlert => {
   if (result.kind === "thrown" || !isErrorEnvelope(result.body)) return NO_ANSWER;
-  const entry = BY_CODE[result.body.error.code];
+  const code = result.body.error.code;
+  const entry = (route === "decision" ? DECISION_BY_CODE[code] : undefined) ?? BY_CODE[code];
   if (!entry || entry.status !== result.status) return NO_ANSWER;
   return { variant: entry.variant, title: entry.title, detail: entry.withMessage ? result.body.error.message : null };
 };

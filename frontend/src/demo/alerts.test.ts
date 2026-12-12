@@ -16,6 +16,25 @@ describe("alertFor (SCREENS 4.10 alert table)", () => {
     expect(alertFor(response(status, envelope(code)))).toEqual({ variant, title, detail });
   });
 
+  test("X8's 409 DEMO_WRONG_PHASE is the closed-window warning with the server's message (SCREENS 4.10.x item 3)", () => {
+    expect(alertFor(response(409, envelope("DEMO_WRONG_PHASE", "A decision was already sent.")), "decision")).toEqual({
+      variant: "warning",
+      title: "The decision window has closed.",
+      detail: "A decision was already sent.",
+    });
+  });
+
+  test.each([
+    [401, "DEMO_BAD_KEY", "Key not accepted. Check it and try again."],
+    [429, "DEMO_RATE_LIMITED", "Too many wrong keys. Controls unlock in a minute."],
+  ])("X8's %i %s is as on the other keyed routes", (status, code, title) => {
+    expect(alertFor(response(status, envelope(code)), "decision")).toMatchObject({ title });
+  });
+
+  test("X8's 422 is the no-answer alert, as on the other keyed routes", () => {
+    expect(alertFor(response(422, envelope("VALIDATION_ERROR")), "decision")).toEqual(NO_ANSWER);
+  });
+
   test("a 422 VALIDATION_ERROR is the no-answer alert", () => {
     expect(alertFor(response(422, envelope("VALIDATION_ERROR")))).toEqual(NO_ANSWER);
   });

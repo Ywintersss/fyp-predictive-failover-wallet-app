@@ -22,6 +22,7 @@ const allHandlers = (seen: Record<string, string | null> = {}) => {
     http.post("*/api/demo/runs", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "preparing" }), { status: 202 }))),
     http.post("*/api/demo/runs/current/fault", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "fault_armed" }), { status: 202 }))),
     http.post("*/api/demo/runs/current/abort", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "reporting" }), { status: 202 }))),
+    http.post("*/api/demo/runs/current/decision", ({ request }) => (note(request), HttpResponse.json(demoStatusFixture({ phase: "observing" }), { status: 202 }))),
   ];
 };
 
@@ -35,12 +36,14 @@ describe("the demo key travels only in the header, only on X3 to X6", () => {
     await sendDemoCommand(api, { kind: "start", body: { arm: "proactive", scenario: "slow-then-crash" } }, KEY);
     await sendDemoCommand(api, { kind: "fault" }, KEY);
     await sendDemoCommand(api, { kind: "abort" }, KEY);
+    await sendDemoCommand(api, { kind: "decision", body: { decision: "approve" } }, KEY);
     expect(seen).toEqual({
       "GET /ghosts/reactive-slow-then-crash.json": null,
       "GET /api/demo/auth": KEY,
       "POST /api/demo/runs": KEY,
       "POST /api/demo/runs/current/fault": KEY,
       "POST /api/demo/runs/current/abort": KEY,
+      "POST /api/demo/runs/current/decision": KEY,
     });
     expect(requestLog.join("\n")).not.toContain(KEY);
   });
@@ -108,6 +111,47 @@ describe("sendDemoCommand", () => {
     server.use(http.post("*/api/demo/runs/current/abort", () => HttpResponse.text("<html></html>", { status: 202 })));
     const result = await sendDemoCommand(testApiClient(), { kind: "abort" }, KEY);
     expect(result).toMatchObject({ ok: false, keyRejected: false });
+  });
+});
+
+describe("sendDemoCommand decision (X8)", () => {
+  test.each(["approve", "decline"] as const)("sends {decision: %s} once and returns the 202 DemoStatus", async (decision) => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("*/api/demo/runs/current/decision", async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(demoStatusFixture({ phase: "observing", message: "Decline sent." }), { status: 202 });
+      }),
+    );
+    const result = await sendDemoCommand(testApiClient(), { kind: "decision", body: { decision } }, KEY);
+    expect(bodies).toEqual([{ decision }]);
+    expect(result).toMatchObject({ ok: true, status: { phase: "observing", message: "Decline sent." } });
+    if (result.ok) expect(result.debug).toMatchObject({ method: "POST", path: "/api/demo/runs/current/decision", status: 202 });
+  });
+
+  test.each([
+    [409, envelope("DEMO_WRONG_PHASE", "The decision window is closed."), "The decision window has closed.", "The decision window is closed.", false],
+    [401, envelope("DEMO_BAD_KEY"), "Key not accepted. Check it and try again.", null, true],
+    [429, envelope("DEMO_RATE_LIMITED"), "Too many wrong keys. Controls unlock in a minute.", null, false],
+    [422, envelope("VALIDATION_ERROR"), "No answer from the control API. Check the phase list before pressing again.", null, false],
+  ])("%i is its alert", async (status, body, title, detail, keyRejected) => {
+    server.use(http.post("*/api/demo/runs/current/decision", () => HttpResponse.json(body, { status })));
+    const result = await sendDemoCommand(testApiClient(), { kind: "decision", body: { decision: "approve" } }, KEY);
+    expect(result).toMatchObject({ ok: false, keyRejected, alert: { title, detail } });
+  });
+
+  test("a timeout is the no-answer alert and is never repeated", async () => {
+    let calls = 0;
+    server.use(
+      http.post("*/api/demo/runs/current/decision", async () => {
+        calls += 1;
+        await new Promise(() => undefined);
+        return HttpResponse.json({});
+      }),
+    );
+    const result = await sendDemoCommand(testApiClient(50), { kind: "decision", body: { decision: "decline" } }, KEY);
+    expect(result).toMatchObject({ ok: false, alert: { title: "No answer from the control API. Check the phase list before pressing again." } });
+    expect(calls).toBe(1);
   });
 });
 
