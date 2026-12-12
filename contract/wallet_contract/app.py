@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse, Response
 from wallet_contract.errors import ErrorCode, make_error
 from wallet_contract.idempotency import ACCOUNT_ID_NOTE, IDEMPOTENCY_RULE
 from wallet_contract.models.accounts import Account, AccountCreate
-from wallet_contract.models.demo import DemoStartRequest, DemoStatus
+from wallet_contract.models.demo import DemoDecisionRequest, DemoStartRequest, DemoStatus
 from wallet_contract.models.ghost import GhostRun
 from wallet_contract.models.live import LiveFeed
 from wallet_contract.models.loadgen import LoadgenStatus
@@ -38,7 +38,7 @@ app = FastAPI(
     title="Wallet API",
     # The HTTP API's version. Independent of the package version in pyproject.toml;
     # it changes only when a route changes. Changing it changes openapi.json.
-    version="0.2.0",
+    version="0.3.0",
     description="Public contract for the FYP wallet UI. Money is always a decimal string.",
 )
 
@@ -401,6 +401,20 @@ async def demo_fault(x_demo_key: DemoKey) -> JSONResponse:
     responses=error_responses({**_KEYED_ERRORS, 409: [E.DEMO_NOT_RUNNING]}),
 )
 async def demo_abort(x_demo_key: DemoKey) -> JSONResponse:
+    return not_implemented()
+
+
+@demo_router.post(
+    "/runs/current/decision",
+    status_code=202,
+    response_model=DemoStatus,
+    description=(
+        "Approves or declines the recommend arm's pending recommendation (D608, D609). Works once, "
+        "only while a recommendation is pending and before its deadline; else 409 DEMO_WRONG_PHASE."
+    ),
+    responses=error_responses({**_KEYED_ERRORS, 409: [E.DEMO_WRONG_PHASE]}),
+)
+async def demo_decision(body: DemoDecisionRequest, x_demo_key: DemoKey) -> JSONResponse:
     return not_implemented()
 
 

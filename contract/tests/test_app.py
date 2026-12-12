@@ -34,6 +34,7 @@ EXPECTED_OPERATIONS = {
     ("post", "/api/demo/runs"),
     ("post", "/api/demo/runs/current/fault"),
     ("post", "/api/demo/runs/current/abort"),
+    ("post", "/api/demo/runs/current/decision"),
     ("get", "/ghosts/{ghost_id}.json"),
 }
 
@@ -42,6 +43,7 @@ KEYED_DEMO_ROUTES = {
     ("post", "/api/demo/runs"),
     ("post", "/api/demo/runs/current/fault"),
     ("post", "/api/demo/runs/current/abort"),
+    ("post", "/api/demo/runs/current/decision"),
 }
 
 # Non-money floats in the demo models (CC-131). Money is guarded by the patterned-string test below.
@@ -56,6 +58,8 @@ NUMBER_FIELDS_ALLOWED = {
     ("Figure", "value"),
     ("GhostMilestone", "t_inj_s"),
     ("GhostRun", "theta"),
+    ("Recommendation", "score"),
+    ("Recommendation", "theta"),
 }
 
 client = TestClient(app)
@@ -223,8 +227,8 @@ def _error_codes(op: dict[str, Any], status: str) -> str:
     return op["responses"][status]["description"]
 
 
-def test_api_version_is_0_2_0(openapi_spec: dict[str, Any]) -> None:
-    assert openapi_spec["info"]["version"] == "0.2.0"
+def test_api_version_is_0_3_0(openapi_spec: dict[str, Any]) -> None:
+    assert openapi_spec["info"]["version"] == "0.3.0"
 
 
 def test_keyed_demo_routes_require_the_key_header(openapi_spec: dict[str, Any]) -> None:
@@ -249,6 +253,10 @@ def test_keyed_demo_routes_require_the_key_header(openapi_spec: dict[str, Any]) 
         ("post", "/api/demo/runs", "503", ["DEMO_BLOCKED"]),
         ("post", "/api/demo/runs/current/fault", "409", ["DEMO_WRONG_PHASE"]),
         ("post", "/api/demo/runs/current/abort", "409", ["DEMO_NOT_RUNNING"]),
+        ("post", "/api/demo/runs/current/decision", "401", ["DEMO_BAD_KEY"]),
+        ("post", "/api/demo/runs/current/decision", "409", ["DEMO_WRONG_PHASE"]),
+        ("post", "/api/demo/runs/current/decision", "422", ["VALIDATION_ERROR"]),
+        ("post", "/api/demo/runs/current/decision", "429", ["DEMO_RATE_LIMITED"]),
     ],
 )
 def test_demo_routes_document_their_codes(
@@ -271,6 +279,7 @@ def test_demo_status_documents_only_500(openapi_spec: dict[str, Any]) -> None:
         ("post", "/api/demo/runs", "202", "DemoStatus"),
         ("post", "/api/demo/runs/current/fault", "202", "DemoStatus"),
         ("post", "/api/demo/runs/current/abort", "202", "DemoStatus"),
+        ("post", "/api/demo/runs/current/decision", "202", "DemoStatus"),
         ("get", "/ghosts/{ghost_id}.json", "200", "GhostRun"),
     ],
 )
@@ -289,6 +298,15 @@ def test_demo_start_body_is_the_start_request(openapi_spec: dict[str, Any]) -> N
     assert body["required"] is True
     assert body["content"]["application/json"]["schema"] == {"$ref": SCHEMA_REF + "DemoStartRequest"}
     assert openapi_spec["components"]["schemas"]["DemoStartRequest"]["additionalProperties"] is False
+
+
+def test_demo_decision_body_is_the_decision_request(openapi_spec: dict[str, Any]) -> None:
+    op = openapi_spec["paths"]["/api/demo/runs/current/decision"]["post"]
+    assert op["requestBody"]["required"] is True
+    assert op["requestBody"]["content"]["application/json"]["schema"] == {"$ref": SCHEMA_REF + "DemoDecisionRequest"}
+    assert openapi_spec["components"]["schemas"]["DemoDecisionRequest"]["additionalProperties"] is False
+    # Same documented answers as the other keyed POSTs, plus 409; no new error code.
+    assert set(op["responses"]) == {"202", "401", "409", "422", "429", "500"}
 
 
 def test_demo_live_after_s_is_an_optional_integer(openapi_spec: dict[str, Any]) -> None:
@@ -320,6 +338,27 @@ def test_demo_start_stub_returns_501_for_a_valid_body() -> None:
     response = client.post("/api/demo/runs", json={"arm": "proactive", "scenario": "slow-then-crash"},
                            headers={"X-Demo-Key": "k"})
     assert response.status_code == 501
+
+
+@pytest.mark.parametrize("decision", ["approve", "decline"])
+def test_demo_decision_stub_returns_501_for_a_valid_body(decision: str) -> None:
+    response = client.post("/api/demo/runs/current/decision", json={"decision": decision},
+                           headers={"X-Demo-Key": "k"})
+    assert response.status_code == 501
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+
+
+@pytest.mark.parametrize("body", [{"decision": "approve", "x": 1}, {"decision": "maybe"}, {}])
+def test_demo_decision_refuses_bad_bodies_with_the_envelope(body: dict[str, Any]) -> None:
+    response = client.post("/api/demo/runs/current/decision", json=body, headers={"X-Demo-Key": "k"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_demo_decision_without_the_key_is_a_422() -> None:
+    response = client.post("/api/demo/runs/current/decision", json={"decision": "approve"})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_demo_start_refuses_extra_fields_with_the_envelope() -> None:
