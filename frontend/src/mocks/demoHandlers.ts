@@ -1,5 +1,5 @@
 import { delay, http, HttpResponse, type HttpHandler } from "msw";
-import type { DemoArm, DemoEndReason, DemoPhase, DemoReport, DemoScenario, DemoStatus, GhostRun, LiveFeed, LiveSample, LiveSecond, Milestone, MilestoneKind } from "../demo/types";
+import type { DemoArm, DemoEndReason, DemoPhase, DemoReport, DemoScenario, DemoStatus, GhostRun, LiveFeed, LiveSample, LiveSecond, Milestone, MilestoneKind, Recommendation } from "../demo/types";
 import { errorBody, SLOW_MS } from "./handlers";
 import type { Scenario } from "./scenarios";
 
@@ -8,6 +8,8 @@ import type { Scenario } from "./scenarios";
  * Start moves through preparing and warming_up in seconds, Inject fault opens, and the run
  * passes observing, reporting (with a report) and resetting, back to idle. Everything is
  * computed from the clock on each request, so tests step through it with a fake clock.
+ * A recommend run (D608, D609) raises one recommendation soon after the injection; the mock
+ * decision route honours approve, decline, expiry and a 409 once the window has closed.
  */
 
 /** X3 to X6 accept this key in mock mode. */
@@ -25,6 +27,20 @@ export const DEMO_MOCK_TIMING = {
   observingMs: 8000,
   reportingMs: 2000,
   resettingMs: 3000,
+  /** Recommend arm: injection to the evaluation that reached 0.25 (raised_at). */
+  recommendRaiseMs: 1000,
+  /** raised_at to offered_at: demo-run.sh's poll and exec. */
+  recommendOfferLagMs: 200,
+  /** The decision window from offered_at (15 s in a real run) ... */
+  decisionWindowMs: 5000,
+  /** ... capped at injection + this (35 s in a real run). */
+  decisionCapMs: 6000,
+  /** Press to decided_at: when demo-run.sh sees the decision file. */
+  decisionSeenMs: 200,
+  /** decided_at to the new primary and switchover ok. */
+  switchoverMs: 1000,
+  /** Recommend without an approval on slow-then-crash: Patroni's own failover, after the window. */
+  reactivePromotionMs: 7000,
 } as const;
 
 const T = DEMO_MOCK_TIMING;
@@ -35,19 +51,78 @@ const DEADLINE_MESSAGE = "Inject fault not pressed within 30 s. The run stopped 
 /** The real reset's last phase line, which X1 still holds at idle after a completed run (D605). */
 const RESET_MESSAGE = "killed member back, switchback to patroni-0, 60 s of quiet";
 const LIVE: ReadonlySet<DemoPhase> = new Set<DemoPhase>(["warming_up", "fault_armed", "observing", "reporting"]);
-const ARMS: readonly DemoArm[] = ["reactive", "proactive"];
+const ARMS: readonly DemoArm[] = ["reactive", "proactive", "recommend"];
+const APPROVAL_SENT = "Approval sent; the switchover starts in a moment.";
+const DECLINE_SENT = "Decline sent.";
+/** The proactive and recommend arms run at 0.25; reactive logs only (null). */
+const thetaOf = (arm: DemoArm | undefined | null): number | null => (arm === "proactive" || arm === "recommend" ? 0.25 : null);
 const SCENARIOS: readonly DemoScenario[] = ["slow-then-crash", "slow-recovers"];
 
-type Run = { runId: string; arm: DemoArm; scenario: DemoScenario; startMs: number; pressMs: number | null; abortMs: number | null };
+type Decision = { decision: "approve" | "decline"; at: number };
+type Run = { runId: string; arm: DemoArm; scenario: DemoScenario; startMs: number; pressMs: number | null; abortMs: number | null; decision: Decision | null };
 type Segment = { phase: DemoPhase; from: number };
 type Timeline = { segments: Segment[]; endAt: number; endReason: DemoEndReason; message: string | null; injMs: number | null };
 type Event = { kind: MilestoneKind; at: number; visibleFrom: number };
-type Finished = { run: Run; endedAt: number; endReason: DemoEndReason; message: string | null; milestones: Milestone[]; report: DemoReport | null };
+type Finished = {
+  run: Run;
+  endedAt: number;
+  endReason: DemoEndReason;
+  message: string | null;
+  milestones: Milestone[];
+  report: DemoReport | null;
+  recommendation: Recommendation | null;
+};
 
 const iso = (ms: number) => new Date(ms).toISOString();
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
+/** When demo-run.sh saw the decision; null without one. */
+const decidedAt = (run: Run): number | null => (run.decision === null ? null : run.decision.at + T.decisionSeenMs);
+const approved = (run: Run): boolean => run.decision?.decision === "approve";
+
+/** A switchover on slow-recovers is a false failover: proactive always, recommend when approved. */
 const outcomeOf = (run: Run): DemoReport["outcome"] =>
-  run.scenario === "slow-then-crash" ? "failover" : run.arm === "proactive" ? "false_failover" : "no_failover";
+  run.scenario === "slow-then-crash" ? "failover" : run.arm === "proactive" || (run.arm === "recommend" && approved(run)) ? "false_failover" : "no_failover";
+
+/** The first promotion line's time, or null when nothing is promoted. */
+const promotionAt = (run: Run, inj: number): number | null => {
+  if (outcomeOf(run) === "no_failover") return null;
+  if (run.arm !== "recommend") return inj + T.promotionMs;
+  const decided = decidedAt(run);
+  return approved(run) && decided !== null ? decided + T.switchoverMs : inj + T.reactivePromotionMs;
+};
+
+/** The first failed transfer and the first ack after promotion, or null without a failover. */
+const failWindowOf = (run: Run, inj: number): { failedAt: number; ackAt: number } | null => {
+  const promo = promotionAt(run, inj);
+  if (promo === null) return null;
+  return run.arm === "recommend" ? { failedAt: promo - 500, ackAt: promo + 600 } : { failedAt: inj + 2500, ackAt: inj + T.promotionMs + 600 };
+};
+
+/** The recommend arm's times from the injection (D609, compressed). */
+const recommendTimes = (inj: number) => {
+  const raised = inj + T.recommendRaiseMs;
+  const offered = raised + T.recommendOfferLagMs;
+  return { raised, offered, deadline: Math.min(offered + T.decisionWindowMs, inj + T.decisionCapMs) };
+};
+
+/**
+ * X1's recommendation at t: null until offered; pending; approved or declined once seen;
+ * expired at the deadline, or at an abort while pending (the trap sends it once as expired).
+ */
+const recommendationAt = (run: Run, timeline: Timeline, t: number): Recommendation | null => {
+  const inj = timeline.injMs;
+  if (run.arm !== "recommend" || inj === null) return null;
+  const { raised, offered, deadline } = recommendTimes(inj);
+  if (t < offered || (run.abortMs !== null && run.abortMs < offered)) return null;
+  const base: Recommendation = { raised_at: iso(raised), offered_at: iso(offered), score: 0.27, theta: 0.25, deadline: iso(deadline), state: "pending", decided_at: null, switchover: null };
+  const decided = decidedAt(run);
+  if (decided !== null && decided <= t && run.decision !== null) {
+    if (run.decision.decision === "decline") return { ...base, state: "declined", decided_at: iso(decided) };
+    return { ...base, state: "approved", decided_at: iso(decided), switchover: t >= decided + T.switchoverMs ? "ok" : null };
+  }
+  if (t >= deadline || (run.abortMs !== null && t >= run.abortMs)) return { ...base, state: "expired" };
+  return base;
+};
 
 /** The phases a run passes through, and how and when it ends. */
 const timelineOf = (run: Run): Timeline => {
@@ -105,17 +180,26 @@ const eventsOf = (run: Run, timeline: Timeline): Event[] => {
   const inj = timeline.injMs;
   if (inj === null) return events;
   const observeEnd = inj + T.observingMs;
-  const outcome = outcomeOf(run);
+  const promo = promotionAt(run, inj);
+  const fails = failWindowOf(run, inj);
   add("fault_injected", inj);
-  if (outcome !== "no_failover") add("promotion", inj + T.promotionMs);
+  if (run.arm === "recommend") {
+    const { raised, offered } = recommendTimes(inj);
+    // Sent when demo-run.sh sees the crossing, placed at the evaluation's own time.
+    if (run.abortMs === null || offered < run.abortMs) add("recommended", raised, offered);
+    // The script's own act: when the switchover request starts (log mode writes no act lines).
+    const decided = decidedAt(run);
+    if (approved(run) && decided !== null) add("act", decided);
+  }
+  if (promo !== null) add("promotion", promo);
   // Read through exec: they arrive in reporting and are placed by their own times.
   if (run.arm === "proactive") add("act", inj + 1000, observeEnd);
   if (run.scenario === "slow-then-crash") add("primary_frozen", inj + 2000, observeEnd);
-  if (outcome !== "no_failover") {
+  if (promo !== null && fails !== null) {
     // The second promotion line (from patronictl history) replaces the first (plan 5.3).
-    add("promotion", inj + T.promotionMs + 400, observeEnd);
-    add("first_failed_write", inj + 2500, observeEnd);
-    add("first_ack_after_promotion", inj + T.promotionMs + 600, observeEnd);
+    add("promotion", promo + 400, observeEnd);
+    add("first_failed_write", fails.failedAt, observeEnd);
+    add("first_ack_after_promotion", fails.ackAt, observeEnd);
   }
   add("window_closed", observeEnd, observeEnd);
   add("load_stopped", observeEnd + 500, observeEnd + 500);
@@ -140,13 +224,14 @@ const reportOf = (run: Run, timeline: Timeline): DemoReport | null => {
   const inj = timeline.injMs;
   if (inj === null || timeline.endReason !== "completed") return null;
   const outcome = outcomeOf(run);
-  const failedAt = outcome === "no_failover" ? null : inj + 2500;
-  const ackAt = outcome === "no_failover" ? null : inj + T.promotionMs + 600;
+  const fails = failWindowOf(run, inj);
+  const failedAt = fails?.failedAt ?? null;
+  const ackAt = fails?.ackAt ?? null;
   return {
     run_id: run.runId,
     arm: run.arm,
     scenario: run.scenario,
-    theta: run.arm === "proactive" ? 0.25 : null,
+    theta: thetaOf(run.arm),
     outcome,
     injected_at: iso(inj),
     window_s: 83.041,
@@ -156,6 +241,7 @@ const reportOf = (run: Run, timeline: Timeline): DemoReport | null => {
     mttr_estimate_s: failedAt === null || ackAt === null ? null : round3((ackAt - failedAt) / 1000),
     promoted_member: outcome === "no_failover" ? null : "patroni-1",
     basis: "live_estimate",
+    recommendation: recommendationAt(run, timeline, timeline.endAt),
   };
 };
 
@@ -165,7 +251,8 @@ const secondsAt = (run: Run, timeline: Timeline, t: number): LiveSecond[] => {
   const inj = timeline.injMs;
   const stop = Math.min(t, inj === null ? timeline.endAt : inj + T.observingMs + 500, run.abortMs ?? Number.POSITIVE_INFINITY);
   const closed = Math.max(0, Math.floor((stop - warmStart) / 1000));
-  const failing = (ms: number) => inj !== null && outcomeOf(run) !== "no_failover" && ms >= inj + 2500 && ms < inj + T.promotionMs + 600;
+  const fails = inj === null ? null : failWindowOf(run, inj);
+  const failing = (ms: number) => fails !== null && ms >= fails.failedAt && ms < fails.ackAt;
   return Array.from({ length: closed }, (_, k): LiveSecond => {
     const startOfSecond = warmStart + k * 1000;
     const fail = failing(startOfSecond) || failing(startOfSecond + 999);
@@ -240,6 +327,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
       message: timeline.message,
       milestones: milestonesAt(run, timeline, timeline.endAt),
       report: reportOf(run, timeline),
+      recommendation: recommendationAt(run, timeline, timeline.endAt),
     };
     idleSince = timeline.endAt;
     run = null;
@@ -255,7 +343,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
         phase_since: iso(idleSince),
         arm: last?.run.arm ?? null,
         scenario: last?.run.scenario ?? null,
-        theta: last?.run.arm === "proactive" ? 0.25 : null,
+        theta: thetaOf(last?.run.arm),
         fault_enabled: false,
         fault_deadline: null,
         milestones: last?.milestones ?? [],
@@ -263,6 +351,8 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
         message: last?.message ?? null,
         report: last?.report ?? null,
         checked_at: iso(t),
+        // Kept after the run like the report, until the next Start.
+        recommendation: last?.recommendation ?? null,
       };
     }
     const timeline = timelineOf(run);
@@ -277,7 +367,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
       phase_since: iso(segment.from),
       arm: run.arm,
       scenario: run.scenario,
-      theta: run.arm === "proactive" ? 0.25 : null,
+      theta: thetaOf(run.arm),
       fault_enabled: segment.phase === "fault_armed" && run.pressMs === null && t < deadline,
       fault_deadline: t >= armedAt ? iso(deadline) : null,
       milestones: milestonesAt(run, timeline, t),
@@ -286,6 +376,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
       // The report of the last finished run is kept until the next Start.
       report: reporting ? reportOf(run, timeline) : null,
       checked_at: iso(t),
+      recommendation: recommendationAt(run, timeline, t),
     };
   };
 
@@ -325,7 +416,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
     try {
       return await request.json();
     } catch (error) {
-      console.warn("[mock] demo start body is not JSON", error);
+      console.warn("[mock] demo request body is not JSON", error);
       return undefined;
     }
   };
@@ -366,7 +457,7 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
           settle(t);
           if (run !== null) return fail(409, "DEMO_BUSY", "Another demo run is in progress.");
           counter += 1;
-          run = { runId: runIdFor(t, counter), arm, scenario: scenarioName, startMs: t, pressMs: null, abortMs: null };
+          run = { runId: runIdFor(t, counter), arm, scenario: scenarioName, startMs: t, pressMs: null, abortMs: null, decision: null };
           finished = null;
           return HttpResponse.json(statusAt(t), { status: 202 });
         }),
@@ -392,6 +483,24 @@ export const createDemoHandlers = ({ scenario = () => "normal", now = () => Date
           if (run === null || !abortable || run.abortMs !== null) return fail(409, "DEMO_NOT_RUNNING", "There is no run to abort.");
           run = { ...run, abortMs: t };
           return HttpResponse.json(statusAt(t), { status: 202 });
+        }),
+      ),
+    ),
+    // X8 (SCREENS 4.10.x): one decision per run, only while a recommendation is pending.
+    http.post(
+      "*/api/demo/runs/current/decision",
+      guarded(
+        keyed(async (request, t) => {
+          const body = await readBody(request);
+          const fields = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+          const decision = fields.decision === "approve" || fields.decision === "decline" ? fields.decision : null;
+          if (decision === null || Object.keys(fields).length !== 1) return fail(422, "VALIDATION_ERROR", "decision must be approve or decline.");
+          const current = statusAt(t).recommendation ?? null;
+          if (run === null || current === null || current.state === "too_late") return fail(409, "DEMO_WRONG_PHASE", "No recommendation is waiting for a decision.");
+          if (run.decision !== null) return fail(409, "DEMO_WRONG_PHASE", "A decision was already sent.");
+          if (current.state !== "pending") return fail(409, "DEMO_WRONG_PHASE", "The decision window is closed.");
+          run = { ...run, decision: { decision, at: t } };
+          return HttpResponse.json({ ...statusAt(t), message: decision === "approve" ? APPROVAL_SENT : DECLINE_SENT }, { status: 202 });
         }),
       ),
     ),
