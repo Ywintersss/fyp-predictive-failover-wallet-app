@@ -11,18 +11,22 @@ import { LaneCard } from "../demo/LaneCard";
 import { LiveChartCard } from "../demo/LiveChartCard";
 import { PhaseCard } from "../demo/PhaseCard";
 import { demoQueryKeys } from "../demo/polls";
+import { RecommendationCard } from "../demo/RecommendationCard";
 import { ReportCard } from "../demo/ReportCard";
-import { otherArm } from "../demo/report";
+import { otherArm, recordedArm } from "../demo/report";
 import type { DemoReport, DemoStatus } from "../demo/types";
 import { useDemoStatus, useLiveFeed } from "../demo/useDemoQuery";
 import { useGhostRun } from "../demo/useGhostRun";
 import { useNow } from "../demo/useNow";
 
-/** The report's two evaluation columns: this arm's recorded run and the other arm's (X7). */
+/**
+ * The report's two evaluation columns: this arm's recorded run and the other arm's (X7). A
+ * recommend report has one: the reactive run of its scenario (D610); no recommend file exists.
+ */
 const ReportWithGhosts = ({ report }: { report: DemoReport }) => {
-  const same = useGhostRun(ghostId(report.scenario, report.arm)).ghost;
+  const same = useGhostRun(ghostId(report.scenario, recordedArm(report.arm))).ghost;
   const other = useGhostRun(ghostId(report.scenario, otherArm(report.arm))).ghost;
-  return <ReportCard report={report} ghosts={{ same, other }} />;
+  return <ReportCard report={report} ghosts={{ same, other: report.arm === "recommend" ? null : other }} />;
 };
 
 /** SCREENS 4.10: run a failover live and compare it with the recorded evaluation run. */
@@ -49,6 +53,7 @@ export const DemoPage = () => {
       {connection === "lost" ? <InlineAlert variant="warning" title="Lost contact with the control API. Showing the last state received." /> : null}
       <ControlsCard status={status} connection={connection} choice={choice} onChoice={setChoice} onStatus={showStatus} nowMs={nowMs} />
       <PhaseCard status={status} connection={connection} nowMs={nowMs} />
+      <RecommendationCard status={status} onStatus={showStatus} nowMs={nowMs} />
       <LiveChartCard shown={shown} seconds={current ? held.seconds : []} milestones={milestones} phase={status?.phase ?? null} />
       <LaneCard accounts={DEMO_ACCOUNTS} injectedAt={injectedAt} />
       {status?.report ? <ReportWithGhosts report={status.report} /> : null}

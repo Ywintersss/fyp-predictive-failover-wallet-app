@@ -171,3 +171,52 @@ describe("the label-to-row table against C1's four ghost files", () => {
   });
 });
 
+
+describe("a recommend run (SCREENS 4.10.x items 4 and 5, R2 rulings 3 to 5)", () => {
+  const injected = "2026-12-08T10:02:00.000Z";
+  const approved = {
+    raised_at: "2026-12-08T10:02:16.240Z",
+    offered_at: "2026-12-08T10:02:17.000Z",
+    score: 0.2731,
+    theta: 0.25,
+    deadline: "2026-12-08T10:02:32.000Z",
+    state: "approved" as const,
+    decided_at: "2026-12-08T10:02:21.360Z",
+    switchover: "ok" as const,
+  };
+  const recommendReport = (recommendation: typeof approved | null = approved) => reportFixture({ arm: "recommend", injected_at: injected, recommendation });
+
+  test("header names the arm, its threshold and the approval", () => {
+    renderReport(recommendReport());
+    expect(screen.getByText("Recommend, threshold 0.25, switchover on approval")).toBeInTheDocument();
+  });
+
+  test("two columns: this run and the reactive evaluation, with the reactive pack figures", () => {
+    renderReport(recommendReport(), { same: ghost(), other: null });
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual(["Figure", "This run (live estimate)", "Reactive, evaluation"]);
+    expect(within(rowOf("First failed transfer (seconds from injection)")).getByText("Recorded run 038d: 44.250 s")).toBeInTheDocument();
+    const pack = screen.getByRole("list", { name: "Results pack" });
+    expect(within(pack).getByText(/MTTR, slow then crash, reactive/)).toHaveTextContent("Reactive, MTTR, slow then crash, reactive: 19.460 s, mean, n 5");
+  });
+
+  test("Recommendation and Raised rows after Promoted member, with an empty evaluation cell", () => {
+    renderReport(recommendReport(), { same: ghost(), other: null });
+    const labels = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]?.textContent);
+    expect(labels.slice(-3)).toEqual(["Promoted member", "Recommendation", "Raised"]);
+    const cells = within(rowOf("Recommendation")).getAllByRole("cell").map((cell) => cell.textContent);
+    expect(cells).toEqual(["Recommendation", "Approved after 4.4 s; switchover done", ""]);
+    expect(within(rowOf("Raised")).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Raised", "16.2 s after the fault", ""]);
+  });
+
+  test("no recommendation: None, and no Raised row", () => {
+    renderReport(recommendReport(null), { same: ghost(), other: null });
+    expect(within(rowOf("Recommendation")).getAllByRole("cell")[1]).toHaveTextContent("None (the score stayed below 0.25)");
+    expect(screen.queryByRole("cell", { name: "Raised" })).toBeNull();
+  });
+
+  test("reactive and proactive runs have neither row and keep three columns", () => {
+    renderReport(reportFixture(), { same: ghost(), other: ghost() });
+    expect(screen.queryByRole("cell", { name: "Recommendation" })).toBeNull();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+  });
+});

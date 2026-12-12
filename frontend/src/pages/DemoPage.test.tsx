@@ -215,6 +215,39 @@ describe("the report's evaluation columns", () => {
   });
 });
 
+describe("a recommend run on the page (R2 ruling 1)", () => {
+  const recommendation = {
+    raised_at: "2026-12-08T10:02:16.240Z",
+    offered_at: "2026-12-08T10:02:17.000Z",
+    score: 0.2731,
+    theta: 0.25,
+    deadline: "2099-12-08T10:02:32.000Z",
+    state: "pending" as const,
+    decided_at: null,
+    switchover: null,
+  };
+
+  test("the recommendation card sits between the phase card and the live chart", async () => {
+    const status = demoStatusFixture({ phase: "observing", run_id: "r-20261208T100000Z-ab12", arm: "recommend", scenario: "slow-then-crash", theta: 0.25, recommendation });
+    renderApp({ path: "/demo", overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(status)), http.get("*/api/demo/live", notRunning)] });
+    const card = await screen.findByRole("heading", { level: 2, name: "Switchover recommended" });
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    const at = (name: string) => headings.indexOf(name);
+    expect(card).toBeInTheDocument();
+    expect(at("Switchover recommended")).toBe(at("Transfers per second") - 1);
+    expect(screen.getByRole("list", { name: "Run phases" }).compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  test("a recommend report reads the reactive ghost of its scenario, never a recommend file", async () => {
+    const report = reportFixture({ arm: "recommend", recommendation: { ...recommendation, state: "declined", decided_at: "2026-12-08T10:02:19.000Z" } });
+    const status = demoStatusFixture({ phase: "idle", run_id: "r-20261208T100000Z-ab12", arm: "recommend", scenario: "slow-then-crash", end_reason: "completed", report });
+    renderApp({ path: "/demo", overrides: [...ghosts, http.get("*/api/demo/status", () => HttpResponse.json(status))] });
+    const row = (await screen.findByRole("cell", { name: "Time to recovery" })).closest("tr") as HTMLElement;
+    await waitFor(() => expect(row).toHaveTextContent("19.460 s, mean, n 5"));
+    expect(requestLog.filter(GHOSTS).every((entry) => !entry.includes("recommend"))).toBe(true);
+  });
+});
+
 describe("recent requests", () => {
   test("X2's samples for X1's run, newest first, in the Latest 20 table", async () => {
     const samples = [
