@@ -10,6 +10,7 @@ test("index exports exactly the runtime values of B3's interface", () => {
       "MILESTONE_SHORT_LABEL",
       "PhaseChip",
       "RecentRequestsTable",
+      "RecommendationChip",
       "RequestOutcomeChip",
       "RunOutcomeChip",
       "ghostId",

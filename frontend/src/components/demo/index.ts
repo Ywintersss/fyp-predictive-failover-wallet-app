@@ -11,9 +11,11 @@ export type {
   LiveSecond,
   Milestone,
   MilestoneKind,
+  DecidedRecommendationState,
+  RecommendationState,
 } from "./types";
 export { LiveChart, type LiveChartProps } from "./LiveChart";
 export { RecentRequestsTable, type RecentRequestsTableProps } from "./RecentRequestsTable";
-export { EndReasonChip, PhaseChip, RequestOutcomeChip, RunOutcomeChip } from "./chips";
+export { EndReasonChip, PhaseChip, RecommendationChip, RequestOutcomeChip, RunOutcomeChip } from "./chips";
 export { ghostId, placeLiveSeconds, tInjOffsetS } from "./placement";
 export { MILESTONE_SHORT_LABEL } from "./milestoneLabels";
