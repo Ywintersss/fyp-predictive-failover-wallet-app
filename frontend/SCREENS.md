@@ -476,6 +476,48 @@ X1 and X2 failures never raise the connection-lost banner. They reach a differen
 
 If nobody can reach the API mid-run, the run still ends safely: the load stops by itself after 420 s, Chaos Mesh removes the fault at its set duration, and a frozen primary is always killed (phase plan 5.3 item 5).
 
+#### 4.10.x Recommend arm (D608 to D610)
+
+1. Arm control: a third option, "Recommend (threshold 0.25)". Helper: "The control plane
+   recommends a switchover when the health score reaches 0.25. Anyone with the key can approve
+   or decline it within 15 seconds. If nobody decides, nothing happens and Patroni deals with
+   any failure itself." While a recommend run is held, the disabled control shows "Recommend".
+
+2. Recommendation card, between the phase card and the live chart. Shown when the arm of the
+   held run is recommend.
+   - Observing, no recommendation yet: "Waiting for the control plane's recommendation."
+   - pending: title "Switchover recommended". Body "The health score reached {score}
+     (threshold {theta}) {t} s after the fault." Countdown "{n} s left to decide".
+     Buttons "Approve switchover" (danger) and "Decline" (secondary). No confirm dialog.
+     Without an accepted key both are disabled with "Enter the demo key to decide."
+   - approved: chip "Approved". "Approved {d} s after the recommendation." Then, by
+     `switchover`: null "Switchover in progress.", ok "Switchover done.", failed "The switchover
+     request failed. Patroni handles any failure itself."
+   - declined: chip "Declined". "Declined {d} s after the recommendation. No switchover was
+     made; Patroni handles any failure itself."
+   - expired: chip "No decision". "Nobody decided within the window, so nothing was done.
+     Patroni handles any failure itself."
+   - too_late: chip "Too late". "The score reached {theta} {t} s after the fault, too close to
+     the freeze to ask for approval. No recommendation was offered."
+   - window closed and no recommendation: "The score stayed below {theta}, so no switchover
+     was recommended."
+   {t} is raised_at minus the injection; {d} is decided_at minus offered_at; {n} is the
+   deadline minus now, corrected by the offset between X1's checked_at and the browser clock,
+   whole seconds, never below 0.
+
+3. Decision errors (X8): 409 DEMO_WRONG_PHASE, warning "The decision window has closed." plus
+   the server's message. 401, 422 and 429 as on the other keyed routes.
+
+4. Recorded run beside a recommend run: the reactive run of the same scenario, captioned
+   "Recorded run: reactive arm (no approval)", with the reactive pack figures.
+
+5. Report card, a row "Recommendation": "Approved after {d} s; switchover done",
+   "Approved after {d} s; switchover failed", "Declined after {d} s", "No decision within the
+   window", "Offered too late ({t} s after the fault)", or "None (the score stayed below
+   0.25)". A second row "Raised" with "{t} s after the fault" when there is a recommendation.
+
+6. Chart marker "Recommended" at raised_at.
+
 ---
 
 ## 5. Contract changes from writing these specs
