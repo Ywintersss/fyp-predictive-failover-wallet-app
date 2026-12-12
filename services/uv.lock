@@ -314,7 +314,7 @@ wheels = [
 
 [[package]]
 name = "wallet-contract"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "../contract" }
 dependencies = [
     { name = "fastapi" },
@@ -336,7 +336,7 @@ dev = [
 
 [[package]]
 name = "wallet-services"
-version = "0.2.2"
+version = "0.2.3"
 source = { editable = "." }
 dependencies = [
     { name = "asyncpg" },
