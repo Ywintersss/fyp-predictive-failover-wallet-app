@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 from wallet_contract.models import demo, ghost, live
 from wallet_contract.models.demo import (
     DemoArm,
+    DemoDecisionRequest,
     DemoPhase,
     DemoReport,
     DemoScenario,
@@ -19,6 +20,8 @@ from wallet_contract.models.demo import (
     DemoStatus,
     Milestone,
     MilestoneKind,
+    Recommendation,
+    RecommendationState,
 )
 from wallet_contract.models.ghost import Figure, GhostMilestone, GhostRun, GhostSecond
 from wallet_contract.models.live import LiveFeed, LiveSample, LiveSecond
@@ -35,7 +38,7 @@ def _values(alias: object) -> set[str]:
 
 
 def test_arm_and_scenario_values() -> None:
-    assert _values(DemoArm) == {"reactive", "proactive"}
+    assert _values(DemoArm) == {"reactive", "proactive", "recommend"}
     assert _values(DemoScenario) == {"slow-then-crash", "slow-recovers"}
 
 
@@ -49,7 +52,13 @@ def test_milestone_kind_values() -> None:
     assert _values(MilestoneKind) == {
         "load_started", "fault_ready", "fault_pressed", "fault_injected", "act", "primary_frozen",
         "promotion", "first_failed_write", "first_ack_after_promotion", "window_closed", "load_stopped",
+        "recommended",
     }
+    assert typing.get_args(MilestoneKind)[-1] == "recommended"  # added last (v0.6.0)
+
+
+def test_recommendation_state_values() -> None:
+    assert _values(RecommendationState) == {"pending", "approved", "declined", "expired", "too_late"}
 
 
 def test_no_demo_error_model() -> None:
@@ -123,6 +132,10 @@ def test_start_request_valid() -> None:
     assert body.arm == "reactive"
 
 
+def test_start_request_accepts_recommend() -> None:
+    assert DemoStartRequest.model_validate({"arm": "recommend", "scenario": "slow-then-crash"}).arm == "recommend"
+
+
 def test_start_request_refuses_extra_fields() -> None:
     # Nothing from the request may reach a shell except arm and scenario (plan 5.2 rule 2).
     with pytest.raises(ValidationError):
@@ -171,6 +184,90 @@ def test_status_end_reasons() -> None:
         DemoStatus.model_validate(_status(end_reason=reason))
 
 
+# --- recommend arm (v0.6.0) -----------------------------------------------------
+
+AT_LATER = datetime(2026, 12, 8, 9, 0, 15, tzinfo=UTC).isoformat()
+
+
+def _recommendation(**overrides: Any) -> dict[str, Any]:
+    # A pending recommendation: offered, deadline set, no decision yet.
+    return {
+        "raised_at": AT, "offered_at": AT, "score": 0.27, "theta": 0.25, "deadline": AT_LATER,
+        "state": "pending", "decided_at": None, "switchover": None, **overrides,
+    }
+
+
+# The documented shape of each state (contract v0.6.0 field comments).
+RECOMMENDATION_STATES: dict[str, dict[str, Any]] = {
+    "pending": _recommendation(),
+    "approved": _recommendation(state="approved", decided_at=AT_LATER, switchover=None),
+    "declined": _recommendation(state="declined", decided_at=AT_LATER),
+    "expired": _recommendation(state="expired"),
+    "too_late": _recommendation(state="too_late", offered_at=None, deadline=None),
+}
+
+
+@pytest.mark.parametrize("state", sorted(RECOMMENDATION_STATES))
+def test_recommendation_valid_for_each_state(state: str) -> None:
+    rec = Recommendation.model_validate(RECOMMENDATION_STATES[state])
+    assert rec.state == state
+    if state == "too_late":
+        assert rec.offered_at is None and rec.deadline is None
+
+
+@pytest.mark.parametrize("switchover", ["ok", "failed", None])
+def test_recommendation_approved_switchover_values(switchover: str | None) -> None:
+    rec = Recommendation.model_validate(RECOMMENDATION_STATES["approved"] | {"switchover": switchover})
+    assert rec.switchover == switchover
+
+
+@pytest.mark.parametrize("field, bad", [("state", "rejected"), ("switchover", "pending")])
+def test_recommendation_refuses_unknown_values(field: str, bad: str) -> None:
+    with pytest.raises(ValidationError):
+        Recommendation.model_validate(_recommendation(**{field: bad}))
+
+
+@pytest.mark.parametrize("field", ["raised_at", "offered_at", "deadline", "decided_at"])
+def test_recommendation_refuses_naive_datetimes(field: str) -> None:
+    naive = datetime(2026, 12, 8, 9, 0, 5).isoformat()
+    with pytest.raises(ValidationError):
+        Recommendation.model_validate(RECOMMENDATION_STATES["approved"] | {field: naive})
+
+
+@pytest.mark.parametrize("decision", ["approve", "decline"])
+def test_decision_request_valid(decision: str) -> None:
+    assert DemoDecisionRequest.model_validate({"decision": decision}).decision == decision
+
+
+@pytest.mark.parametrize("body", [{"decision": "approved"}, {"decision": "yes"}, {"decision": ""}, {}])
+def test_decision_request_refuses_other_values(body: dict[str, str]) -> None:
+    with pytest.raises(ValidationError):
+        DemoDecisionRequest.model_validate(body)
+
+
+def test_decision_request_refuses_extra_fields() -> None:
+    with pytest.raises(ValidationError):
+        DemoDecisionRequest.model_validate({"decision": "approve", "candidate": "patroni-1"})
+
+
+def test_v040_status_and_report_without_recommendation_still_validate() -> None:
+    # A v0.4.0 / v0.5.0 payload has no `recommendation` key; it defaults to null.
+    assert "recommendation" not in _REPORT and "recommendation" not in _status()
+    assert DemoReport.model_validate(_REPORT).recommendation is None
+    assert DemoStatus.model_validate(_status(report=_REPORT)).recommendation is None
+
+
+def test_status_and_report_carry_a_recommendation() -> None:
+    rec = RECOMMENDATION_STATES["approved"] | {"switchover": "ok"}
+    report = DemoReport.model_validate({**_REPORT, "arm": "recommend", "recommendation": rec})
+    assert report.recommendation is not None and report.recommendation.switchover == "ok"
+    status = DemoStatus.model_validate(
+        _status(run_id=RUN_ID, phase="observing", arm="recommend", scenario="slow-then-crash", theta=0.25,
+                recommendation=RECOMMENDATION_STATES["pending"])
+    )
+    assert status.recommendation is not None and status.recommendation.state == "pending"
+
+
 # --- ghost.py ----------------------------------------------------------------
 
 _FIGURE = {"label": "MTTR", "value": 19.46, "unit": "s", "n": 5, "stat": "mean", "source": "results pack Section 2"}
@@ -192,6 +289,12 @@ def test_ghost_run_valid() -> None:
     run = GhostRun.model_validate(_ghost())
     assert run.seconds[0].t_inj_s == -60
     assert run.milestones[1].kind == "promotion"
+
+
+@pytest.mark.parametrize("ghost_id, arm, theta", [("slow-then-crash-reactive", "reactive", None),
+                                                  ("slow-then-crash-proactive", "proactive", 0.25)])
+def test_ghost_run_still_valid_for_both_existing_arms(ghost_id: str, arm: str, theta: float | None) -> None:
+    assert GhostRun.model_validate(_ghost(ghost_id=ghost_id, arm=arm, theta=theta)).arm == arm
 
 
 @pytest.mark.parametrize("field, bad", [("params_id", "eks-cal-2"), ("aligned_at", "start"), ("arm", "both")])
@@ -217,14 +320,14 @@ def test_ghost_milestone_and_second_shapes() -> None:
 # --- module rules --------------------------------------------------------------
 
 ALL_MODELS: list[type[BaseModel]] = [
-    LiveSecond, LiveSample, LiveFeed, DemoStartRequest, Milestone, DemoReport, DemoStatus,
-    Figure, GhostSecond, GhostMilestone, GhostRun,
+    LiveSecond, LiveSample, LiveFeed, DemoStartRequest, DemoDecisionRequest, Milestone, Recommendation,
+    DemoReport, DemoStatus, Figure, GhostSecond, GhostMilestone, GhostRun,
 ]
 
 
-def test_only_the_start_request_forbids_extra_fields() -> None:
+def test_only_the_start_and_decision_requests_forbid_extra_fields() -> None:
     forbidding = {m.__name__ for m in ALL_MODELS if m.model_config.get("extra") == "forbid"}
-    assert forbidding == {"DemoStartRequest"}
+    assert forbidding == {"DemoStartRequest", "DemoDecisionRequest"}
 
 
 def test_modules_import_without_fastapi() -> None:
