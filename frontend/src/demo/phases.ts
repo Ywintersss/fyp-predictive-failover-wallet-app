@@ -32,6 +32,7 @@ export const MILESTONE_LABEL: Record<MilestoneKind, string> = {
   first_ack_after_promotion: "First transfer after promotion",
   window_closed: "Window closed",
   load_stopped: "Load stopped",
+  recommended: "Control plane recommended a switchover",
 };
 
 /**
