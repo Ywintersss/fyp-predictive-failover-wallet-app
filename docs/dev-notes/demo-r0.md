@@ -29,3 +29,10 @@ Prompt: R0 in `claude/CC_Prompts_Demo_Recommend.md` v1.0 (12 Dec 2026), decision
 - **Alternatives:** A committed test reading `../frontend/` (refused, ruling 3); pushing `main` then the tag (fails the guard).
 - **Affects:** None in the repository.
 - **Needs review:** No
+
+### CC-204 · Deviation · DEMO-R0 · 2026-12-12
+- **What:** Correction to CC-203. The services were not pinned to `contract-v0.5.0`: `services/pyproject.toml` takes `wallet-contract` from `../contract` as an editable path source, so `uv run --frozen` installed the 0.6.0 contract, and the self-check (hard-coded to 0.5.0, `services/wallet_services/cli.py:82`) failed four tests in `tests/unit/test_cli.py` in CI's `test` job on the R0 push. No image was built and nothing was deployed. Fixed on `main` in `demo-r0/6` (`6dd6bbd`) as the v0.5.0 release did it (`0225678`): `wallet-contract==0.6.0` and services version 0.2.3 in `services/pyproject.toml`, `services/uv.lock` by `uv lock`, the self-check and its docstring to 0.6.0, the test to 0.6.0 (changed first; 4 failing, then passing), and the workflow's self-check `jq` line to 0.6.0. Local run of CI's steps: contract guard passes, contract 306 passed, services 343 passed, 34 deselected (`-m "not db"`).
+- **Why:** With a path dependency, every contract version bump must move the services' pin, lock, self-check, test and workflow line in the same push. R0 skipped the services tests and stated the pin from memory.
+- **Alternatives:** Reverting R0 (R1 and R2 depend on v0.6.0); pointing the services at the git tag (a larger change to the build, not asked).
+- **Affects:** `services/pyproject.toml`, `services/uv.lock`, `services/wallet_services/cli.py`, `services/tests/unit/test_cli.py`, `.github/workflows/wallet-services-image.yml`. Register: D611's "Wallet services stay on 0.5.0" now means the deployed image stays `0.2.2-a0f3b25` (contract 0.5.0); the services source is on contract 0.6.0 and CI will build an unused `0.2.3-<sha7>`.
+- **Needs review:** Yes (the register wording of D611)

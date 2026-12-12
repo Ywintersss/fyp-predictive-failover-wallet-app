@@ -89,3 +89,30 @@ For R1 Part C: pin `contract-v0.6.0`. Imports: `from wallet_contract.models.demo
 ## 7. Requests to other packages
 
 None.
+
+## Addendum 1, 2026-12-12: services CI failure after the push
+
+What happened: the push of `main` with `contract-v0.6.0` ran `wallet-services-image.yml`. Its `test` job failed: 4 failed, 339 passed in the services unit tests (`tests/unit/test_cli.py`: the self-check reported `"failed": ["wallet_contract"]` with `"wallet_contract": "0.6.0"`). The `image` job did not run, so no image was built or pushed, and nothing deployed changed.
+
+Cause: Section 3 ("Not run: the services unit tests ... still pinned to `contract-v0.5.0`") and Section 5 ("the same services code on contract 0.5.0") were wrong. `services/pyproject.toml` takes `wallet-contract` from `../contract` by path, so the services always run the contract in the repository, and the self-check is hard-coded to one version.
+
+Fix, on `main` at the user's instruction (no branch): `6dd6bbd` demo-r0/6. `wallet-contract==0.6.0`, services 0.2.3, `uv.lock`, self-check and test 0.6.0, workflow `jq` line 0.6.0 (CC-204).
+
+Local run of CI's test steps after the fix:
+
+| Step | Result |
+|---|---|
+| `.github/scripts/contract-guard.sh` | `contract/ matches contract-v0.6.0` |
+| `contract`: `uv run --frozen pytest -q` | 306 passed |
+| `services`: `uv run --frozen pytest -q -m "not db"` | 343 passed, 34 deselected |
+
+Commands for the user, in `D:\Projects\FYP\fyp-predictive-failover-wallet-app`:
+
+```
+git log --oneline origin/main..main
+git push origin main
+```
+
+The push carries `0f05662` (SCREENS addendum), `6dd6bbd` and the commit with this addendum; `demo/r2` is not merged yet and can be merged with `--ff-only` after this push or before it. The tag `contract-v0.6.0` is already on GitHub and does not move (the guard checks `contract/` only, which is unchanged). CI then runs the `test` job and, if it passes, builds `fyp/wallet-services:0.2.3-<sha7>` (`<sha7>` of the pushed `main` HEAD). Nothing pins that image; kind and EKS keep `0.2.2-a0f3b25`.
+
+For the register: D611's "Wallet services stay on 0.5.0" is true of the deployed image only; the services source now builds with contract 0.6.0.
