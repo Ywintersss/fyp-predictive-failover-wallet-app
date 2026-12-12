@@ -1,10 +1,10 @@
 import { classify, isErrorEnvelope, logRequest, type ApiClient, type ErrorCode, type ErrorKind, type RawResult, type RequestDebug } from "../lib/api";
 import { runRead } from "../lib/reads";
 import { alertFor, type DemoAlert } from "./alerts";
-import type { DemoStartRequest, DemoStatus, GhostRun } from "./types";
+import type { DemoDecisionRequest, DemoStartRequest, DemoStatus, GhostRun } from "./types";
 
 /**
- * Client for the demo routes X3 to X7 (SCREENS 1.1). X1 and X2 are not here: they live only in
+ * Client for the demo routes X3 to X8 (SCREENS 1.1, X8 in 4.10.x). X1 and X2 are not here: they live only in
  * useDemoQuery.ts, the one place allowed to read during the freeze (SCREENS 1.6). Everything here
  * is stopped by the freeze in the file that calls it. It reuses the app's one openapi-fetch
  * client, so the 5 s timeout and the no-retry rule apply unchanged (SCREENS 1.4 item 5).
@@ -84,20 +84,29 @@ export const checkDemoKey = async (api: ApiClient, key: string): Promise<{ resul
   return { result: "no_answer", debug };
 };
 
-export type DemoCommand = { kind: "start"; body: DemoStartRequest } | { kind: "fault" } | { kind: "abort" };
+export type DemoCommand =
+  | { kind: "start"; body: DemoStartRequest }
+  | { kind: "fault" }
+  | { kind: "abort" }
+  | { kind: "decision"; body: DemoDecisionRequest };
 
 export type CommandResult =
   | { ok: true; status: DemoStatus; debug: RequestDebug }
   | { ok: false; alert: DemoAlert; keyRejected: boolean; debug: RequestDebug };
 
-const COMMAND_PATHS = { start: "/api/demo/runs", fault: "/api/demo/runs/current/fault", abort: "/api/demo/runs/current/abort" } as const;
+const COMMAND_PATHS = {
+  start: "/api/demo/runs",
+  fault: "/api/demo/runs/current/fault",
+  abort: "/api/demo/runs/current/abort",
+  decision: "/api/demo/runs/current/decision",
+} as const;
 
 /** A 202 body counts only if it looks like a DemoStatus; anything else is no answer. */
 const isDemoStatus = (body: unknown): body is DemoStatus =>
   typeof body === "object" && body !== null && "phase" in body && typeof body.phase === "string" && "milestones" in body && Array.isArray(body.milestones);
 
 /**
- * X4 to X6, sent exactly once. A timed-out POST may still have reached the server, so nothing
+ * X4 to X6 and X8, sent exactly once. A timed-out POST may still have reached the server, so nothing
  * here or in the page repeats it (SCREENS 1.4 item 5); the next X1 poll shows what happened.
  */
 export const sendDemoCommand = async (api: ApiClient, command: DemoCommand, key: string): Promise<CommandResult> => {
@@ -110,9 +119,11 @@ export const sendDemoCommand = async (api: ApiClient, command: DemoCommand, key:
         return api.POST("/api/demo/runs/current/fault", { params: keyHeader(key) });
       case "abort":
         return api.POST("/api/demo/runs/current/abort", { params: keyHeader(key) });
+      case "decision":
+        return api.POST("/api/demo/runs/current/decision", { params: keyHeader(key), body: command.body });
     }
   });
   if (raw.kind === "response" && raw.status === 202 && isDemoStatus(raw.body)) return { ok: true, status: raw.body, debug };
   const keyRejected = raw.kind === "response" && raw.status === 401 && isErrorEnvelope(raw.body) && raw.body.error.code === "DEMO_BAD_KEY";
-  return { ok: false, alert: alertFor(raw), keyRejected, debug };
+  return { ok: false, alert: alertFor(raw, command.kind === "decision" ? "decision" : "command"), keyRejected, debug };
 };

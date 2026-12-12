@@ -186,3 +186,120 @@ describe("the existing failure scenarios apply", () => {
     await expect(api().GET("/api/demo/status")).rejects.toMatchObject({ name: expect.stringMatching(/TimeoutError|AbortError/) });
   });
 });
+
+describe("a simulated recommend run (D608, D609; mock decision route)", () => {
+  const decide = (decision: string, key = DEMO_MOCK_KEY) =>
+    api().POST("/api/demo/runs/current/decision", { params: keyed(key), body: { decision } as { decision: "approve" | "decline" } });
+  const startRecommend = (scenarioName: "slow-then-crash" | "slow-recovers") =>
+    api().POST("/api/demo/runs", { params: keyed(DEMO_MOCK_KEY), body: { arm: "recommend", scenario: scenarioName } });
+
+  /** Start, warm up, press, reach the injection; returns the injection time in ms. */
+  const toInjection = async (scenarioName: "slow-then-crash" | "slow-recovers"): Promise<number> => {
+    const started = await startRecommend(scenarioName);
+    expect(started.data).toMatchObject({ arm: "recommend", theta: 0.25 });
+    advance(T.preparingMs + T.warmingMs);
+    await fault();
+    advance(T.injectDelayMs);
+    return nowMs;
+  };
+  const toOffer = async (scenarioName: "slow-then-crash" | "slow-recovers") => {
+    const inj = await toInjection(scenarioName);
+    advance(T.recommendRaiseMs + T.recommendOfferLagMs);
+    return inj;
+  };
+  const toEnd = () => advance(T.observingMs + T.reportingMs + T.resettingMs);
+  const at = (ms: number) => new Date(ms).toISOString();
+
+  test("no recommendation before the offer; a decision then is 409", async () => {
+    await toInjection("slow-then-crash");
+    advance(T.recommendRaiseMs - 100);
+    expect((await status()).recommendation ?? null).toBeNull();
+    const early = await decide("approve");
+    expect(early.response.status).toBe(409);
+    expect(early.error).toMatchObject({ error: { code: "DEMO_WRONG_PHASE", message: "No recommendation is waiting for a decision." } });
+  });
+
+  test("pending: raised, offered and the deadline capped at injection + the cap; a recommended milestone at raised_at", async () => {
+    const inj = await toOffer("slow-then-crash");
+    const s = await status();
+    expect(s.recommendation).toEqual({
+      raised_at: at(inj + T.recommendRaiseMs),
+      offered_at: at(inj + T.recommendRaiseMs + T.recommendOfferLagMs),
+      score: 0.27,
+      theta: 0.25,
+      deadline: at(Math.min(inj + T.recommendRaiseMs + T.recommendOfferLagMs + T.decisionWindowMs, inj + T.decisionCapMs)),
+      state: "pending",
+      decided_at: null,
+      switchover: null,
+    });
+    expect(s.milestones.find((m) => m.kind === "recommended")).toMatchObject({ at: at(inj + T.recommendRaiseMs) });
+  });
+
+  test("approve on slow-then-crash: approved, act, switchover in progress, then done and promoted; a second decision is 409", async () => {
+    const inj = await toOffer("slow-then-crash");
+    const sent = await decide("approve");
+    expect(sent.response.status).toBe(202);
+    expect(sent.data?.message).toBe("Approval sent; the switchover starts in a moment.");
+    const pressedAt = nowMs;
+    expect((await decide("decline")).error).toMatchObject({ error: { code: "DEMO_WRONG_PHASE", message: "A decision was already sent." } });
+    advance(T.decisionSeenMs);
+    const approved = await status();
+    expect(approved.recommendation).toMatchObject({ state: "approved", decided_at: at(pressedAt + T.decisionSeenMs), switchover: null });
+    expect(approved.milestones.find((m) => m.kind === "act")).toMatchObject({ at: at(pressedAt + T.decisionSeenMs) });
+    advance(T.switchoverMs);
+    const done = await status();
+    expect(done.recommendation?.switchover).toBe("ok");
+    expect(kinds(done)).toContain("promotion");
+    toEnd();
+    const idle = await status();
+    expect(idle).toMatchObject({ phase: "idle", arm: "recommend", theta: 0.25, recommendation: { state: "approved", switchover: "ok" } });
+    expect(idle.report).toMatchObject({ arm: "recommend", theta: 0.25, outcome: "failover", recommendation: { state: "approved", switchover: "ok" } });
+    expect(inj).toBeLessThan(nowMs);
+  });
+
+  test("decline on slow-recovers: declined, no act, no failover", async () => {
+    await toOffer("slow-recovers");
+    expect((await decide("decline")).data?.message).toBe("Decline sent.");
+    advance(T.decisionSeenMs);
+    expect((await status()).recommendation).toMatchObject({ state: "declined", switchover: null });
+    toEnd();
+    const idle = await status();
+    expect(kinds(idle)).not.toContain("act");
+    expect(idle.report).toMatchObject({ outcome: "no_failover", failed_transfers: 0, recommendation: { state: "declined" } });
+  });
+
+  test("expiry on slow-then-crash: expired at the deadline, a decision then is 409, the reactive failover follows", async () => {
+    const inj = await toInjection("slow-then-crash");
+    advance(T.decisionCapMs);
+    const expired = await status();
+    expect(expired.recommendation).toMatchObject({ state: "expired", decided_at: null });
+    expect((await decide("approve")).error).toMatchObject({ error: { code: "DEMO_WRONG_PHASE", message: "The decision window is closed." } });
+    toEnd();
+    const idle = await status();
+    expect(kinds(idle)).not.toContain("act");
+    expect(idle.milestones.find((m) => m.kind === "promotion")?.at).toBe(at(inj + T.reactivePromotionMs + 400));
+    expect(idle.report).toMatchObject({ outcome: "failover", recommendation: { state: "expired" } });
+  });
+
+  test("an abort while pending sends it as expired", async () => {
+    await toOffer("slow-then-crash");
+    await abort();
+    expect((await status()).recommendation?.state).toBe("expired");
+  });
+
+  test("a bad body is 422, a wrong key 401, and neither decides", async () => {
+    await toOffer("slow-then-crash");
+    expect((await decide("maybe")).response.status).toBe(422);
+    expect((await decide("approve", "nope")).response.status).toBe(401);
+    expect((await status()).recommendation?.state).toBe("pending");
+  });
+
+  test("reactive and proactive runs carry no recommendation", async () => {
+    await start();
+    advance(T.preparingMs + T.warmingMs);
+    await fault();
+    advance(T.injectDelayMs + T.recommendRaiseMs + T.recommendOfferLagMs);
+    expect((await status()).recommendation ?? null).toBeNull();
+    expect((await decide("approve")).response.status).toBe(409);
+  });
+});

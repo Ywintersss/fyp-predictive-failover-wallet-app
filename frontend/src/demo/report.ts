@@ -37,8 +37,17 @@ export const FIGURE_ROW: Readonly<Record<string, ReportRowKey>> = {
 };
 
 export const SCENARIO_LABEL: Record<DemoScenario, string> = { "slow-then-crash": "Slow then crash", "slow-recovers": "Slow, then recovers" };
-export const ARM_LABEL: Record<DemoArm, string> = { reactive: "Reactive", proactive: "Proactive" };
+export const ARM_LABEL: Record<DemoArm, string> = { reactive: "Reactive", proactive: "Proactive", recommend: "Recommend" };
 export const otherArm = (arm: DemoArm): DemoArm => (arm === "reactive" ? "proactive" : "reactive");
+
+/**
+ * The arm whose recorded run stands for this arm's evaluation. Critical (D610): recommend has no
+ * recorded run of its own; declining is the reactive path, so it is compared with reactive.
+ */
+export const recordedArm = (arm: DemoArm): DemoArm => (arm === "recommend" ? "reactive" : arm);
+
+/** SCREENS 4.10.x item 4: the caption that replaces "Compare with" on a recommend run. */
+export const RECOMMEND_RECORDED_CAPTION = "Recorded run: reactive arm (no approval)";
 
 /** b - a in seconds with exactly 3 decimals, from the ISO strings (no float time arithmetic). */
 export const secondsBetween = (a: string, b: string): string => {

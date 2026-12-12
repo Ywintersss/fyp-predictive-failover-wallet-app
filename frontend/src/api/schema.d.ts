@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/runs/current/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Decision
+         * @description Approves or declines the recommend arm's pending recommendation (D608, D609). Works once, only while a recommendation is pending and before its deadline; else 409 DEMO_WRONG_PHASE.
+         */
+        post: operations["demo_decision_api_demo_runs_current_decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/demo/runs/current/fault": {
         parameters: {
             query?: never;
@@ -554,13 +574,21 @@ export interface components {
          * @enum {string}
          */
         DbRole: "primary" | "replica" | "unknown";
+        /** DemoDecisionRequest */
+        DemoDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "decline";
+        };
         /** DemoReport */
         DemoReport: {
             /**
              * Arm
              * @enum {string}
              */
-            arm: "reactive" | "proactive";
+            arm: "reactive" | "proactive" | "recommend";
             /**
              * Basis
              * @constant
@@ -586,6 +614,7 @@ export interface components {
             outcome: "failover" | "false_failover" | "no_failover";
             /** Promoted Member */
             promoted_member: string | null;
+            recommendation?: components["schemas"]["Recommendation"] | null;
             /** Run Id */
             run_id: string;
             /**
@@ -604,7 +633,7 @@ export interface components {
              * Arm
              * @enum {string}
              */
-            arm: "reactive" | "proactive";
+            arm: "reactive" | "proactive" | "recommend";
             /**
              * Scenario
              * @enum {string}
@@ -614,7 +643,7 @@ export interface components {
         /** DemoStatus */
         DemoStatus: {
             /** Arm */
-            arm: ("reactive" | "proactive") | null;
+            arm: ("reactive" | "proactive" | "recommend") | null;
             /**
              * Checked At
              * Format: date-time
@@ -640,6 +669,7 @@ export interface components {
              * Format: date-time
              */
             phase_since: string;
+            recommendation?: components["schemas"]["Recommendation"] | null;
             report: components["schemas"]["DemoReport"] | null;
             /** Run Id */
             run_id: string | null;
@@ -708,7 +738,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped";
+            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped" | "recommended";
             /** T Inj S */
             t_inj_s: number;
         };
@@ -723,7 +753,7 @@ export interface components {
              * Arm
              * @enum {string}
              */
-            arm: "reactive" | "proactive";
+            arm: "reactive" | "proactive" | "recommend";
             /** Ghost Id */
             ghost_id: string;
             /** Milestones */
@@ -913,7 +943,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped";
+            kind: "load_started" | "fault_ready" | "fault_pressed" | "fault_injected" | "act" | "primary_frozen" | "promotion" | "first_failed_write" | "first_ack_after_promotion" | "window_closed" | "load_stopped" | "recommended";
             /** T Inj S */
             t_inj_s: number | null;
         };
@@ -1020,6 +1050,34 @@ export interface components {
         RecipientList: {
             /** Items */
             items: components["schemas"]["Recipient"][];
+        };
+        /**
+         * Recommendation
+         * @description The recommend arm's one recommendation per run (D608, D609). No cross-field rules here.
+         */
+        Recommendation: {
+            /** Deadline */
+            deadline: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Offered At */
+            offered_at: string | null;
+            /**
+             * Raised At
+             * Format: date-time
+             */
+            raised_at: string;
+            /** Score */
+            score: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "pending" | "approved" | "declined" | "expired" | "too_late";
+            /** Switchover */
+            switchover: ("ok" | "failed") | null;
+            /** Theta */
+            theta: number;
         };
         /**
          * RunMode
@@ -1590,6 +1648,78 @@ export interface operations {
                 };
             };
             /** @description Error envelope. Codes: DEMO_NOT_RUNNING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_RATE_LIMITED */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: INTERNAL_ERROR */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    demo_decision_api_demo_runs_current_decision_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Demo key. Compared in constant time. */
+                "X-Demo-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoStatus"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_BAD_KEY */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Error envelope. Codes: DEMO_WRONG_PHASE */
             409: {
                 headers: {
                     [name: string]: unknown;

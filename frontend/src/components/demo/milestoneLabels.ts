@@ -16,4 +16,5 @@ export const MILESTONE_SHORT_LABEL: Record<MilestoneKind, string> = {
   first_ack_after_promotion: "First ack",
   window_closed: "Window end",
   load_stopped: "Load off",
+  recommended: "Recommended", // SCREENS 4.10.x item 6
 };

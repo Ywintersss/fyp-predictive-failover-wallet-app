@@ -126,7 +126,8 @@ describe("milestones", () => {
   test("every kind has its long label", () => {
     expect(MILESTONE_LABEL.fault_injected).toBe("Fault reached the primary");
     expect(MILESTONE_LABEL.first_ack_after_promotion).toBe("First transfer after promotion");
-    expect(Object.keys(MILESTONE_LABEL)).toHaveLength(11);
+    expect(MILESTONE_LABEL.recommended).toBe("Control plane recommended a switchover");
+    expect(Object.keys(MILESTONE_LABEL)).toHaveLength(12);
   });
 
   test("seconds from injection read +12.4 s, -3.0 s or blank", () => {
@@ -159,5 +160,12 @@ describe("steps", () => {
     expect(formatElapsed(102_400)).toBe("1:42");
     expect(formatElapsed(5_000)).toBe("0:05");
     expect(formatElapsed(-10)).toBe("0:00");
+  });
+});
+
+describe("recommend arm labels (SCREENS 4.10.x, R0 rulings 5)", () => {
+  test("ARM_LABEL names the third arm Recommend", async () => {
+    const { ARM_LABEL } = await import("./report");
+    expect(ARM_LABEL).toEqual({ reactive: "Reactive", proactive: "Proactive", recommend: "Recommend" });
   });
 });
